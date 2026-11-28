@@ -112,6 +112,11 @@ CHANGELOG SINCE b35
 
 b45
 - Deleting a long book no longer sits at 0%. The progress bar moves as it goes.
+- Sidecar: audio quality can be set, for example 192 kbps stereo for
+  full-cast productions. Add TRANSCODE_AUDIO_BITRATE_KBPS and
+  TRANSCODE_AUDIO_CHANNELS to the sidecar's .env file. Added by @psasnal.
+- Sidecar: books on rclone and other FUSE mounts no longer fail to download.
+  Found and fixed by @MavericSB.
 
 b44
 - New Last sync row under Downloaded shows what the latest sync did: start,
@@ -168,6 +173,6 @@ b36
 - Fixed: listening on the watch could overwrite a newer position from
   another device.
 
-With thanks to @alt-13, @idanbauer, @Ayfteyd7Od, @treyg and @pbzdyl, whose
-fixes and features make up most of this release.
+With thanks to @alt-13, @idanbauer, @Ayfteyd7Od, @treyg, @pbzdyl, @MavericSB
+and @psasnal, whose fixes and features make up most of this release.
 ```
