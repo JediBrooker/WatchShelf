@@ -155,3 +155,54 @@ function downloadFailureClassification(logger) {
     }
     return true;
 }
+
+// Issue #101: the firmware answered -1000 (STORAGE_FULL) with 1.4 GB still free
+// on the disk. The saved error now carries the media cache's own size and
+// capacity, so a report shows where the firmware's limit actually sits.
+(:test)
+class SyncResumeFakeStats {
+    var size;
+    var capacity;
+    function initialize(s, c) { size = s; capacity = c; }
+}
+
+(:test)
+function storageFullCacheLine(logger) {
+    var mb = 1024 * 1024;
+    Test.assertEqual(Errors.cacheLine(new SyncResumeFakeStats(1350l * mb, 1750l * mb)), "Cache 1350/1750 MB");
+    Test.assertEqual(Errors.cacheLine(new SyncResumeFakeStats(1350l * mb + 900000, null)), "Cache 1350 MB");
+    Test.assertEqual(Errors.cacheLine(new SyncResumeFakeStats(null, null)), "Cache size unknown");
+    Test.assertEqual(Errors.cacheLine(null), "Cache size unknown");
+    return true;
+}
+
+(:test)
+function syncStorageFullSavesCacheSize(logger) {
+    SyncResumeFixtures.queueManual();
+    var delegate = new PodcastDelegateHarness();
+    delegate.onStartSync();
+    delegate.callback.invoke(200, new PodcastFakeAudio());
+    delegate.callback.invoke(-1000, null);
+    var detail = Application.Storage.getValue(Store.LAST_SYNC_ERROR);
+    Test.assertMessage(detail != null, "storage full is saved");
+    Test.assertMessage(detail.find("(-1000)") != null, "code kept: " + detail);
+    Test.assertMessage(detail.find("\nCache ") != null, "cache size line: " + detail);
+    delegate.onStopSync();
+    PodcastFixtures.clear();
+    return true;
+}
+
+(:test)
+function otherDownloadErrorsOmitCacheSize(logger) {
+    SyncResumeFixtures.queueManual();
+    var delegate = new PodcastDelegateHarness();
+    delegate.onStartSync();
+    delegate.callback.invoke(200, new PodcastFakeAudio());
+    delegate.callback.invoke(404, null);
+    var detail = Application.Storage.getValue(Store.LAST_SYNC_ERROR);
+    Test.assertMessage(detail != null, "404 is saved");
+    Test.assertMessage(detail.find("Cache ") == null, "no cache line for 404: " + detail);
+    delegate.onStopSync();
+    PodcastFixtures.clear();
+    return true;
+}

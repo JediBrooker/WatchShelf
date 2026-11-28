@@ -1,3 +1,4 @@
+using Toybox.Media;
 using Toybox.WatchUi;
 
 // Turns a makeWebRequest response code into wording a user can act on. `code` is
@@ -71,6 +72,26 @@ module Errors {
         if (code > 0) { return false; }
         return (code != -1000) && (code != -1001) && (code != -1002)
             && (code != -1005) && (code != -402) && (code != -403);
+    }
+
+    // One short line with the media cache's size and capacity, as the firmware
+    // reports them, for a -1000 STORAGE_FULL (issue #101). The firmware refused
+    // a download on a Forerunner 255s with 1.4 GB still free on the disk, so
+    // its music-app limit is not the disk's free space; this shows where that
+    // limit sits. `stats` is a Media.CacheStatistics (or null): both fields are
+    // Longs in bytes, and either may be null.
+    function cacheLine(stats) {
+        var mb = 1024 * 1024;
+        if ((stats == null) || (stats.size == null)) { return "Cache size unknown"; }
+        var line = "Cache " + (stats.size / mb).toNumber().toString();
+        if (stats.capacity != null) { line += "/" + (stats.capacity / mb).toNumber().toString(); }
+        return line + " MB";
+    }
+
+    function cacheLineNow() {
+        var stats = null;
+        try { stats = Media.getCacheStatistics(); } catch (e) { stats = null; }
+        return cacheLine(stats);
     }
 
     // Always retain the raw callback code for support, including code 200 with
