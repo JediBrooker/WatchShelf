@@ -1,7 +1,7 @@
-# Connect IQ store listing — b45 (prepared, not yet published)
+# Connect IQ store listing — b46 (prepared, not yet published)
 
 Physical Venu 4 charging and unattended Wi-Fi behavior still need validation.
-Upload the matching b45 package before copying these blocks into the store
+Upload the matching b46 package before copying these blocks into the store
 fields. Updating this file or the store text does not update the installed
 binary. Confirm the accepted package and the on-watch build tag match the notes.
 
@@ -77,7 +77,7 @@ Open source, MIT licensed: github.com/JediBrooker/WatchShelf
 
 ---
 
-## What's New — b45
+## What's New — b46
 
 > A changelog, newest build first, covering **everything since b35**, the
 > previous public build. Most users jump the whole span at once, so every build
@@ -89,7 +89,7 @@ Open source, MIT licensed: github.com/JediBrooker/WatchShelf
 > install method gets its own command.
 
 ```
-WATCHSHELF b45
+WATCHSHELF b46
 
 UPDATE YOUR SIDECAR FIRST
 
@@ -109,6 +109,11 @@ or downloads will fail. In your sidecar folder:
 Image: ghcr.io/jedibrooker/watchshelf:latest (amd64 and arm64).
 
 CHANGELOG SINCE b35
+
+b46
+- When the watch says its storage is full, the Last sync error under
+  Downloaded now also shows the music cache size and limit the watch reports.
+  Include it when reporting the problem.
 
 b45
 - Deleting a long book no longer sits at 0%. The progress bar moves as it goes.
