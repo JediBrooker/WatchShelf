@@ -114,5 +114,6 @@ module Versions {
     // had: additive, and a job without it reads as not paused.
     // b44 adds the LAST_SYNC key: a new key, with no existing value changing shape.
     // b45 deletes a book in batches across sync events; no stored shape changes.
-    const tag = "b45";
+    // b46 adds the media cache size to a storage-full error; no stored shape changes.
+    const tag = "b46";
 }

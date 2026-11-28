@@ -486,6 +486,7 @@ class WatchShelfSyncDelegate extends Communications.SyncDelegate {
             var total = Chunks.total(job["durs"]);
             var detail = title + "\nPart " + (context["k"] + 1).toString()
                 + "/" + total.toString() + "\n" + mSyncError;
+            if (code == -1000) { detail += "\n" + Errors.cacheLineNow(); }
             if (keep) { detail += "\nSync now to resume"; }
             try {
                 Application.Storage.setValue(Store.LAST_SYNC_ERROR, detail);
