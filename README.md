@@ -109,6 +109,11 @@ same guide.
   stereo output, and `TRANSCODE_AAC_CODER=fast` or
   `TRANSCODE_AUDIO_SAMPLE_RATE=22050` to encode faster on a slow host; see the
   [sidecar tuning guide](sidecar/README.md#tuning).
+- **Music storage.** Garmin gives Connect IQ music apps a fixed storage budget,
+  which can be much smaller than the watch's free space. Before downloading a
+  book that won't fit, the watch shows the size needed and the space left;
+  Confirm downloads what fits. A lower `TRANSCODE_AUDIO_BITRATE_KBPS` fits
+  more hours.
 - **Playback speed** is selected per book (1.0x–2.0x); progress stays on the
   Audiobookshelf source timeline.
 - **Sleep timer** is off by default. Set 5 minutes to 2 hours from a downloaded

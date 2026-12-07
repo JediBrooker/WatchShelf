@@ -119,6 +119,12 @@ to automatic launcher-icon scaling and one D2 Delta PX firmware variant on API
 3.0.3 being skipped (below our 3.1.0 minimum). This verifies compilation, not
 physical-watch playback or acceptance of the update by the store.
 
+b47 rechecked on 8 December 2026 with SDK 9.2.0: all 151 device/firmware
+builds passed, and every build in the package carries the b47 tag. All 110
+Monkey C tests passed on the `fr255sm`, `fenix7` and `venu445mm` simulators,
+and all 57 sidecar tests passed. The new storage prompt was checked on the
+`fr255sm` simulator, whose confirmation dialog shows only two short lines.
+
 b41 also passed all 45 Monkey C tests on the `fenix847mm` simulator and all
 18 sidecar tests (`npm test` in `sidecar/`). The text-only About row renders on
 that simulator. Confirm the startup-crash fix on the reported physical watch
