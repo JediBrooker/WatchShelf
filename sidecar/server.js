@@ -16,7 +16,7 @@
 //   GET /authors?lib&token       -> {authors:[{id,name,count}]}
 //   GET /series?lib&token        -> {series:[{id,name,count}]}
 //   GET /collections?lib&token   -> {collections:[{id,name}]}
-//   GET /files?item&token        -> {title,author,files:[{ino,duration}],progress}
+//   GET /files?item&token        -> {title,author,files:[{ino,duration}],progress,kbps}
 //                                   (or {..,files:[],fileCount,tooManyFiles:true}
 //                                    when the book has > MAX_FILES audio files)
 //   GET /podcasts/candidates?show&limit&order&token -> bounded latest unfinished episodes
@@ -806,7 +806,9 @@ async function files(req, res, u) {
     const MAX_FILES = 600;
     const out = (all.length > MAX_FILES)
       ? { title: meta.title || 'Book', author: meta.authorName || '', files: [], fileCount: all.length, tooManyFiles: true, progress }
-      : { title: meta.title || 'Book', author: meta.authorName || '', files: all.map((a) => ({ ino: a.ino, duration: a.duration })), progress };
+      // kbps lets the watch estimate a book's size against its music storage
+      // limit before downloading (issue #101).
+      : { title: meta.title || 'Book', author: meta.authorName || '', files: all.map((a) => ({ ino: a.ino, duration: a.duration })), progress, kbps: TRANSCODE_AUDIO_BITRATE_KBPS };
     res.writeHead(200, jsonHead).end(JSON.stringify(out));
   } catch (e) { fail(res, e.status === 401 ? 401 : 502, String(e.message || 'ABS')); }
 }

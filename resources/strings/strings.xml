@@ -65,6 +65,10 @@
     <string id="speedReady">on watch</string>
     <string id="speedSwitched">Speed changed</string>
     <string id="confirmSpeedFetch">Not on watch.\nDownload at this speed?</string>
+    <!-- issue #101: $1$ MB needed, $2$ MB left of the watch's music limit.
+         Two short lines: a Forerunner 255S Confirmation shows only two and
+         cuts anything past ~16 characters. Confirm downloads what fits. -->
+    <string id="confirmNoRoom">Needs ~$1$ MB.\n$2$ MB left.</string>
 
     <!-- sleep timer (issue #77), see SleepTimer.mc -->
     <string id="sleepTimer">Sleep timer</string>

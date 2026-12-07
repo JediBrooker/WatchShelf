@@ -256,6 +256,8 @@ test('book libraries are unaffected', async () => {
   const { body: files } = await get(`/files?item=${BOOK}&token=${sid}`);
   assert.deepEqual(files.files, [{ ino: '900', duration: 3600 }]);
   assert.equal(files.progress.currentTime, 5);
+  // Issue #101: the watch sizes a book against its music limit from this.
+  assert.equal(files.kbps, 96);
 
   const { body: cont } = await get(`/continue?lib=${BOOK_LIB}&token=${sid}`);
   assert.deepEqual(cont.books, [{ id: BOOK, title: 'A Book', author: 'An Author' }]);
