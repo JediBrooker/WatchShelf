@@ -115,5 +115,6 @@ module Versions {
     // b44 adds the LAST_SYNC key: a new key, with no existing value changing shape.
     // b45 deletes a book in batches across sync events; no stored shape changes.
     // b46 adds the media cache size to a storage-full error; no stored shape changes.
-    const tag = "b46";
+    // b47 asks before downloading a book that won't fit in the music cache; no stored shape changes.
+    const tag = "b47";
 }

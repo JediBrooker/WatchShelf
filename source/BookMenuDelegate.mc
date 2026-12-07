@@ -1,5 +1,7 @@
 using Toybox.Application;
 using Toybox.Communications;
+using Toybox.Lang;
+using Toybox.Timer;
 using Toybox.WatchUi;
 
 // Picked a book -> get its lean file list from the sidecar, store ONE small
@@ -61,6 +63,43 @@ class BookSpeedMenuDelegate extends WatchUi.Menu2InputDelegate {
     }
 }
 
+// "Download anyway" for a book that won't fit (issue #101). Yes queues it as
+// usual: the parts that fit download, and the sync stops with the storage-full
+// error when the budget runs out. The queue runs on a short timer because a
+// Confirmation pops itself AFTER onResponse returns, which would pop an
+// ErrorView that queueFiles pushed from inside it instead.
+class NoRoomConfirmDelegate extends WatchUi.ConfirmationDelegate {
+    private var mOwner;
+    private var mItemId;
+    private var mSpeed;
+    private var mData;
+    private var mTimer;
+
+    function initialize(owner, itemId, speed, data) {
+        ConfirmationDelegate.initialize();
+        mOwner = owner;
+        mItemId = itemId;
+        mSpeed = speed;
+        mData = data;
+    }
+
+    function onResponse(response) {
+        if (response == WatchUi.CONFIRM_YES) {
+            mTimer = new Timer.Timer();
+            mTimer.start(method(:queueNow), 50, false);
+        } else {
+            mData = null;
+        }
+        return true;
+    }
+
+    function queueNow() {
+        mOwner.queueFiles(mItemId, mSpeed, mData);
+        mData = null;
+        mTimer = null;
+    }
+}
+
 class BookMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     function initialize() {
@@ -88,6 +127,19 @@ class BookMenuDelegate extends WatchUi.Menu2InputDelegate {
             return;
         }
 
+        // Issue #101: ask first when the book won't fit in the music budget
+        // the firmware gives this app (see StorageCheck).
+        var room = StorageCheck.shortfall(itemId, speed, data);
+        if (room != null) {
+            WatchUi.pushView(
+                new WatchUi.Confirmation(Lang.format(WatchUi.loadResource(Rez.Strings.confirmNoRoom), room)),
+                new NoRoomConfirmDelegate(self, itemId, speed, data), WatchUi.SLIDE_LEFT);
+            return;
+        }
+        queueFiles(itemId, speed, data);
+    }
+
+    function queueFiles(itemId, speed, data) {
         var error = Downloads.queue(itemId, speed, data, false);
         if (error != null) {
             WatchUi.pushView(new ErrorView(WatchUi.loadResource(error)),
