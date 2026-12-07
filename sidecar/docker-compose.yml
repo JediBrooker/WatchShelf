@@ -29,6 +29,8 @@ services:
       # Audio quality defaults to 96 kbps mono; see .env.example.
       - TRANSCODE_AUDIO_BITRATE_KBPS=${TRANSCODE_AUDIO_BITRATE_KBPS:-}
       - TRANSCODE_AUDIO_CHANNELS=${TRANSCODE_AUDIO_CHANNELS:-}
+      - TRANSCODE_AUDIO_SAMPLE_RATE=${TRANSCODE_AUDIO_SAMPLE_RATE:-}
+      - TRANSCODE_AAC_CODER=${TRANSCODE_AAC_CODER:-}
     volumes:
       - watchshelf-data:/data
     extra_hosts:

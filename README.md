@@ -106,7 +106,9 @@ same guide.
   (~2 MB) — the container is what lets the native player show a position/time
   indicator. Set `TRANSCODE_AUDIO_BITRATE_KBPS` and
   `TRANSCODE_AUDIO_CHANNELS` in the sidecar's `.env` file for a higher bitrate or
-  stereo output; see the [sidecar tuning guide](sidecar/README.md#tuning).
+  stereo output, and `TRANSCODE_AAC_CODER=fast` or
+  `TRANSCODE_AUDIO_SAMPLE_RATE=22050` to encode faster on a slow host; see the
+  [sidecar tuning guide](sidecar/README.md#tuning).
 - **Playback speed** is selected per book (1.0x–2.0x); progress stays on the
   Audiobookshelf source timeline.
 - **Sleep timer** is off by default. Set 5 minutes to 2 hours from a downloaded

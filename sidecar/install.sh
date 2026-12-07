@@ -598,7 +598,7 @@ main() {
   # generated settings are still refreshed from the setup answers/defaults.
   local preserved_audio_settings=""
   if [ -f "$SIDECAR_DIR/.env" ]; then
-    preserved_audio_settings="$(grep -E '^(TRANSCODE_AUDIO_BITRATE_KBPS|TRANSCODE_AUDIO_CHANNELS)=' "$SIDECAR_DIR/.env" || true)"
+    preserved_audio_settings="$(grep -E '^(TRANSCODE_AUDIO_BITRATE_KBPS|TRANSCODE_AUDIO_CHANNELS|TRANSCODE_AUDIO_SAMPLE_RATE|TRANSCODE_AAC_CODER)=' "$SIDECAR_DIR/.env" || true)"
   fi
   {
     printf 'ABS_URL=%s\n' "$ABS_URL"
