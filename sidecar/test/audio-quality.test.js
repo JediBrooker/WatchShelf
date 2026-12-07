@@ -79,6 +79,8 @@ async function withSidecar(audio, audioEnv, run) {
     BIND: '127.0.0.1', PORT: String(sidecarPort), BASE_PATH: '', TMPDIR: sideTmp };
   delete env.TRANSCODE_AUDIO_BITRATE_KBPS;
   delete env.TRANSCODE_AUDIO_CHANNELS;
+  delete env.TRANSCODE_AUDIO_SAMPLE_RATE;
+  delete env.TRANSCODE_AAC_CODER;
   Object.assign(env, audioEnv);
   const sidecar = spawn('node', [join(sidecarDir, 'server.js')], {
     cwd: sidecarDir, env, stdio: ['ignore', 'pipe', 'pipe'],
@@ -101,12 +103,12 @@ async function withSidecar(audio, audioEnv, run) {
       const output = join(work, `out${n += 1}.${fmt === 'mp3' ? 'mp3' : 'm4a'}`);
       writeFileSync(output, Buffer.from(await res.arrayBuffer()));
       const p = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0',
-        '-show_entries', 'stream=channels,bit_rate:format=bit_rate', '-of', 'json', output]);
+        '-show_entries', 'stream=channels,bit_rate,sample_rate:format=bit_rate', '-of', 'json', output]);
       assert.equal(p.status, 0, p.stderr.toString());
       const info = JSON.parse(p.stdout.toString());
       // ADTS has no stream bit_rate; fall back to the format-level estimate.
       const kbps = Number(info.streams[0].bit_rate || info.format.bit_rate) / 1000;
-      return { channels: info.streams[0].channels, kbps };
+      return { channels: info.streams[0].channels, kbps, rate: Number(info.streams[0].sample_rate) };
     };
     await run(probe, () => logs);
   } finally {
@@ -134,14 +136,15 @@ function makeNoise() {
 
 const near = (kbps, target) => Math.abs(kbps - target) / target < 0.25;
 
-test('defaults stay 96 kbps mono in every format', { skip: !hasFfmpeg }, async () => {
+test('defaults stay 96 kbps mono 44100 Hz in every format', { skip: !hasFfmpeg }, async () => {
   await withSidecar(makeNoise(), {}, async (probe, logs) => {
     for (const fmt of ['m4a3', 'm4a', 'mp3']) {
-      const { channels, kbps } = await probe(fmt);
+      const { channels, kbps, rate } = await probe(fmt);
       assert.equal(channels, 1, `${fmt} channels`);
+      assert.equal(rate, 44100, `${fmt} sample rate`);
       assert.ok(near(kbps, 96), `${fmt} expected ~96 kbps, got ${kbps}`);
     }
-    assert.match(logs(), /audio 96 kbps, 1 channel\)/);
+    assert.match(logs(), /audio 96 kbps, 1 channel, 44100 Hz, aac_coder twoloop\)/);
   });
 });
 
@@ -153,7 +156,32 @@ test('configured bitrate and stereo reach every format', { skip: !hasFfmpeg }, a
         assert.equal(channels, 2, `${fmt} channels`);
         assert.ok(near(kbps, 192), `${fmt} expected ~192 kbps, got ${kbps}`);
       }
-      assert.match(logs(), /audio 192 kbps, 2 channels\)/);
+      assert.match(logs(), /audio 192 kbps, 2 channels, 44100 Hz/);
+    });
+});
+
+// Issue #104: a slow host needs a cheaper encode to beat the watch's ~30 s wait.
+test('22050 Hz and the fast AAC coder reach every format', { skip: !hasFfmpeg }, async () => {
+  await withSidecar(makeNoise(), { TRANSCODE_AUDIO_SAMPLE_RATE: '22050', TRANSCODE_AAC_CODER: 'Fast',
+    TRANSCODE_AUDIO_BITRATE_KBPS: '32' }, async (probe, logs) => {
+    for (const fmt of ['m4a3', 'm4a', 'mp3']) {
+      const { rate, kbps } = await probe(fmt);
+      assert.equal(rate, 22050, `${fmt} sample rate`);
+      assert.ok(near(kbps, 32), `${fmt} expected ~32 kbps, got ${kbps}`);
+    }
+    assert.match(logs(), /audio 32 kbps, 1 channel, 22050 Hz, aac_coder fast\)/);
+    assert.doesNotMatch(logs(), /must be/);
+  });
+});
+
+test('unsupported sample rate or coder warns and falls back', { skip: !hasFfmpeg }, async () => {
+  await withSidecar(makeNoise(), { TRANSCODE_AUDIO_SAMPLE_RATE: '11025', TRANSCODE_AAC_CODER: 'libfdk' },
+    async (probe, logs) => {
+      const { rate } = await probe('m4a3');
+      assert.equal(rate, 44100);
+      assert.match(logs(), /TRANSCODE_AUDIO_SAMPLE_RATE must be one of 16000, 22050, 24000, 32000, 44100, 48000; using 44100/);
+      assert.match(logs(), /TRANSCODE_AAC_CODER must be one of twoloop, fast; using twoloop/);
+      assert.match(logs(), /44100 Hz, aac_coder twoloop\)/);
     });
 });
 

@@ -113,6 +113,14 @@ PATH), then expose it the same way (step 3 above).
   Invalid values log a warning and fall back to their defaults. Higher bitrates
   create larger chunks and use more watch storage and download time. Recreate the
   sidecar after changing these settings with `docker compose up -d`.
+- **Slow hosts** (a Raspberry Pi, for example): the watch drops a chunk request
+  after about 30 s. That limit is the watch's own, and neither the sidecar nor
+  the app can raise it, so each chunk has to finish encoding sooner. If the
+  log shows `status=- ms=30…` with `clientGone=true`, set
+  `TRANSCODE_AAC_CODER=fast` (about 2.5x faster than the default `twoloop`, at
+  nearly the same size), `TRANSCODE_AUDIO_SAMPLE_RATE=22050` (fine for
+  narration; default `44100`; also `16000`, `24000`, `32000` or `48000`), or
+  both. Raising `TRANSCODE_TIMEOUT_MS` doesn't help here.
 - **Playback speed** supports 1.0x, 1.25x, 1.5x, 1.75x, and 2.0x via ffmpeg
   `atempo`; progress remains on the original timeline.
 - **Transcode limits** are set with `TRANSCODE_TIMEOUT_MS` (default 90000, queue

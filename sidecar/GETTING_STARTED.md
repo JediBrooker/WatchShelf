@@ -82,6 +82,9 @@ same machine (or same network) as your Audiobookshelf server.
    TRANSCODE_AUDIO_CHANNELS=2
    ```
    The bitrate can be 32–320 kbps; channels can be `1` (mono) or `2` (stereo).
+   On a slow machine such as a Raspberry Pi, also add
+   `TRANSCODE_AAC_CODER=fast` (and, for narration, `TRANSCODE_AUDIO_SAMPLE_RATE=22050`)
+   so each chunk encodes within the 30 seconds the watch waits for it.
 
 3. Start it:
    ```

@@ -62,10 +62,27 @@ const boundedIntEnv = (name, fallback, min, max) => {
   console.warn(`${name} must be an integer from ${min} to ${max}; using ${fallback}`);
   return fallback;
 };
+const oneOfEnv = (name, fallback, allowed) => {
+  const raw = process.env[name];
+  if (raw == null || raw === '') { return fallback; }
+  const v = allowed.find((a) => String(a) === raw.trim().toLowerCase());
+  if (v !== undefined) { return v; }
+  console.warn(`${name} must be one of ${allowed.join(', ')}; using ${fallback}`);
+  return fallback;
+};
 // Audio quality is configured once for the sidecar, and applies to every
 // supported transcode format. These defaults preserve existing chunk output.
 const TRANSCODE_AUDIO_BITRATE_KBPS = boundedIntEnv('TRANSCODE_AUDIO_BITRATE_KBPS', 96, 32, 320);
 const TRANSCODE_AUDIO_CHANNELS = boundedIntEnv('TRANSCODE_AUDIO_CHANNELS', 1, 1, 2);
+// Output sample rate (issue #104). 22050 halves the AAC encoder's work, which
+// matters on a slow host: the watch drops a chunk request after about 30 s
+// (its own limit, not one the sidecar or app can raise), so a chunk must encode
+// faster than that. Rates every format here (AAC and MP3) supports.
+const TRANSCODE_AUDIO_SAMPLE_RATE = oneOfEnv('TRANSCODE_AUDIO_SAMPLE_RATE', 44100, [16000, 22050, 24000, 32000, 44100, 48000]);
+// ffmpeg's native AAC coder: 'twoloop' (ffmpeg's default) or 'fast', which
+// encodes about 2.5x faster for nearly the same size and little audible
+// difference in speech. MP3 output ignores it.
+const TRANSCODE_AAC_CODER = oneOfEnv('TRANSCODE_AAC_CODER', 'twoloop', ['twoloop', 'fast']);
 // Bounds on an m4a chunk (issue #44). The response is buffered, so a proxy sees
 // no bytes until ffmpeg finishes, and Cloudflare gives up after 100s with no
 // response. The wall-clock limit runs from the request's arrival, queue wait
@@ -218,9 +235,11 @@ function ffArgs(srcUrl, token, fmt, start, end, out, speed) {
   // finalized at the end; +faststart then rewrites it to the front), so this
   // branch writes to a temp file (`out`) instead of pipe:1 - transcode()
   // already buffers fully anyway.
-  if (fmt === 'm4a2' || fmt === 'm4a3') { a.push('-map', '0:a:0', '-c:a', 'aac', '-b:a', `${TRANSCODE_AUDIO_BITRATE_KBPS}k`, '-ac', String(TRANSCODE_AUDIO_CHANNELS), '-ar', '44100', '-movflags', '+faststart', '-f', 'ipod', out); }
+  const aac = ['-map', '0:a:0', '-c:a', 'aac', '-aac_coder', TRANSCODE_AAC_CODER, '-b:a', `${TRANSCODE_AUDIO_BITRATE_KBPS}k`,
+    '-ac', String(TRANSCODE_AUDIO_CHANNELS), '-ar', String(TRANSCODE_AUDIO_SAMPLE_RATE)];
+  if (fmt === 'm4a2' || fmt === 'm4a3') { a.push(...aac, '-movflags', '+faststart', '-f', 'ipod', out); }
   // Legacy ADTS for watch builds <= b28, which cache this as ENCODING_ADTS.
-  else if (fmt === 'm4a') { a.push('-map', '0:a:0', '-c:a', 'aac', '-b:a', `${TRANSCODE_AUDIO_BITRATE_KBPS}k`, '-ac', String(TRANSCODE_AUDIO_CHANNELS), '-ar', '44100', '-f', 'adts', 'pipe:1'); }
+  else if (fmt === 'm4a') { a.push(...aac, '-f', 'adts', 'pipe:1'); }
   // 44100Hz and configurable bitrate (96kbps by default) instead of the
   // original 22050Hz/64kbps: the file itself was independently verified valid,
   // complete, standard MP3 (clean full decode, correct headers) - but 22050Hz
@@ -229,7 +248,7 @@ function ffArgs(srcUrl, token, fmt, start, end, out, speed) {
   // even though it's fully spec-compliant.
   // Apply the same configurable bitrate/channel settings to this legacy MP3
   // output so the sidecar's quality options behave consistently across formats.
-  else { a.push('-map', '0:a:0', '-c:a', 'libmp3lame', '-b:a', `${TRANSCODE_AUDIO_BITRATE_KBPS}k`, '-ac', String(TRANSCODE_AUDIO_CHANNELS), '-ar', '44100', '-f', 'mp3', 'pipe:1'); }
+  else { a.push('-map', '0:a:0', '-c:a', 'libmp3lame', '-b:a', `${TRANSCODE_AUDIO_BITRATE_KBPS}k`, '-ac', String(TRANSCODE_AUDIO_CHANNELS), '-ar', String(TRANSCODE_AUDIO_SAMPLE_RATE), '-f', 'mp3', 'pipe:1'); }
   return a;
 }
 
@@ -953,4 +972,4 @@ readdir(tmpdir()).then((names) => {
 }).catch(() => {});
 
 const BIND = process.env.BIND || '127.0.0.1';
-server.listen(PORT, BIND, () => console.log(`WatchShelf sidecar ${BIND}:${PORT} -> ${ABS} (audio ${TRANSCODE_AUDIO_BITRATE_KBPS} kbps, ${TRANSCODE_AUDIO_CHANNELS} channel${TRANSCODE_AUDIO_CHANNELS === 1 ? '' : 's'})`));
+server.listen(PORT, BIND, () => console.log(`WatchShelf sidecar ${BIND}:${PORT} -> ${ABS} (audio ${TRANSCODE_AUDIO_BITRATE_KBPS} kbps, ${TRANSCODE_AUDIO_CHANNELS} channel${TRANSCODE_AUDIO_CHANNELS === 1 ? '' : 's'}, ${TRANSCODE_AUDIO_SAMPLE_RATE} Hz, aac_coder ${TRANSCODE_AAC_CODER})`));
