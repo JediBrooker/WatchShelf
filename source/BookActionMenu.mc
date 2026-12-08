@@ -10,8 +10,11 @@ using Toybox.WatchUi;
 // like the old top-level book-row tap did.
 class BookActionMenu extends WatchUi.Menu2 {
 
+    private var mItemId;
+
     function initialize(itemId, title) {
         Menu2.initialize({ :title => title });
+        mItemId = itemId;
         // A completed book has no meaningful resume cursor: offering it was
         // the UI half of the old "last part repeats" bug. Start-over remains
         // available and immediately clears finished once playback is reported.
@@ -38,6 +41,12 @@ class BookActionMenu extends WatchUi.Menu2 {
             addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.podcastKeepOnWatch), null, "keep", null));
         }
         addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.deleteBook), null, "delete", null));
+    }
+
+    // Back from the speed picker: an instant switch to a speed the watch
+    // already holds changes the speed row and can change the start row.
+    function onShow() {
+        MenuRows.sync(self, new BookActionMenu(mItemId, ""));
     }
 }
 
