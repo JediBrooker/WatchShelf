@@ -275,15 +275,7 @@ module PodcastMenus {
             new PodcastShowDelegate(show, title), WatchUi.SLIDE_LEFT);
     }
     function manage() {
-        var menu = new WatchUi.Menu2({ :title => WatchUi.loadResource(Rez.Strings.podcastDownloads) });
-        var shows = PodcastSettings.list();
-        for (var i = 0; i < shows.size(); ++i) {
-            var config = PodcastSettings.get(shows[i]);
-            menu.addItem(new WatchUi.MenuItem(config["title"], null, shows[i], null));
-        }
-        menu.addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.podcastAddShow),
-            null, "__browse__", null));
-        WatchUi.pushView(menu, new PodcastManageDelegate(), WatchUi.SLIDE_LEFT);
+        WatchUi.pushView(new PodcastManageMenu(), new PodcastManageDelegate(), WatchUi.SLIDE_LEFT);
     }
     function enabledLabel(enabled) {
         return WatchUi.loadResource(enabled ? Rez.Strings.podcastOn : Rez.Strings.sleepOff);
@@ -297,6 +289,22 @@ class PodcastManageDelegate extends WatchUi.Menu2InputDelegate {
         } else { PodcastMenus.showSettings(item.getId(), item.getLabel()); }
     }
     function onBack() { WatchUi.popView(WatchUi.SLIDE_RIGHT); }
+}
+// Lists the shows downloading automatically. "Add show" and a show's own
+// settings both open on top of it and can add or drop a show, so the list is
+// rebuilt each time it is shown.
+class PodcastManageMenu extends WatchUi.Menu2 {
+    function initialize() {
+        Menu2.initialize({ :title => WatchUi.loadResource(Rez.Strings.podcastDownloads) });
+        var shows = PodcastSettings.list();
+        for (var i = 0; i < shows.size(); ++i) {
+            var config = PodcastSettings.get(shows[i]);
+            addItem(new WatchUi.MenuItem(config["title"], null, shows[i], null));
+        }
+        addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.podcastAddShow),
+            null, "__browse__", null));
+    }
+    function onShow() { MenuRows.sync(self, new PodcastManageMenu()); }
 }
 class PodcastShowMenu extends WatchUi.Menu2 {
     function initialize(show, title) {

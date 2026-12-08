@@ -106,6 +106,19 @@ class DownloadedMenu extends WatchUi.Menu2 {
             WatchUi.loadResource(Rez.Strings.madeInAustralia), "about", null));
     }
 
+    // The rows depend on Storage that a sync changes while this menu sits
+    // under the library or the sync screen. Built only once, a first book
+    // downloaded part-way got no "Play downloaded" row until the app was
+    // reopened.
+    function onShow() {
+        refresh();
+    }
+
+    function refresh() {
+        setTitle(titleWithSize());
+        MenuRows.sync(self, new DownloadedMenu());
+    }
+
     function hasQueued() {
         var deleteList = Application.Storage.getValue(Store.DELETE_LIST);
         return (JobStore.list().size() > 0)

@@ -351,10 +351,10 @@ module LastSyncFixtureLines {
 function lastSyncMenuRowTapRunsWithAndWithoutARecord(logger) {
     PodcastFixtures.clear();
     var row = new WatchUi.MenuItem("Last sync", null, "lastsync", null);
-    new DownloadedMenuDelegate().onSelect(row);
+    new DownloadedMenuDelegate(new DownloadedMenu()).onSelect(row);
     var delegate = new LastSyncHarness();
     delegate.onStartSync();
-    new DownloadedMenuDelegate().onSelect(row);
+    new DownloadedMenuDelegate(new DownloadedMenu()).onSelect(row);
     WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
     PodcastFixtures.clear();
     return true;

@@ -1,4 +1,5 @@
 using Toybox.Application;
+using Toybox.Timer;
 using Toybox.WatchUi;
 
 // "Play downloaded" -> a list of the downloaded books (one row per BOOK_INDEX
@@ -14,6 +15,8 @@ using Toybox.WatchUi;
 // its unbounded list. Keep this list plain; cover art belongs only on the player
 // screen (Media.setAlbumArt), never as menu-row icons.
 class PlayMenu extends WatchUi.Menu2 {
+
+    private var mTimer;
 
     function initialize() {
         Menu2.initialize({ :title => WatchUi.loadResource(Rez.Strings.playDownloaded) });
@@ -52,6 +55,27 @@ class PlayMenu extends WatchUi.Menu2 {
             }
             addItem(new WatchUi.MenuItem(title, sub, itemId, null));
         }
+    }
+
+    // Back here from a book's Delete, or from a sync that moved the
+    // percentages: the list must follow. A list left empty (the last book
+    // deleted) goes back to the main menu - from a timer, because popView
+    // inside onShow can lock the UI thread on real devices (see ProxyHeader).
+    function onShow() {
+        MenuRows.sync(self, new PlayMenu());
+        if (getItem(0) == null) {
+            mTimer = new Timer.Timer();
+            mTimer.start(method(:close), 100, false);
+        }
+    }
+
+    function close() {
+        mTimer = null;
+        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+    }
+
+    function onHide() {
+        if (mTimer != null) { mTimer.stop(); mTimer = null; }
     }
 }
 

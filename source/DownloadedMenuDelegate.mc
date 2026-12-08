@@ -9,8 +9,13 @@ using Toybox.WatchUi;
 // onDone() the way Garmin's own MonkeyMusic sample does it).
 class DownloadedMenuDelegate extends WatchUi.Menu2InputDelegate {
 
-    function initialize() {
+    // Rows changed here behind a toast (no view change, so no onShow) are
+    // refreshed through the menu itself.
+    private var mMenu;
+
+    function initialize(menu) {
         Menu2InputDelegate.initialize();
+        mMenu = menu;
     }
 
     function onSelect(item) {
@@ -113,6 +118,7 @@ class DownloadedMenuDelegate extends WatchUi.Menu2InputDelegate {
                 BookStore.dropArtIfUnindexed(jobIds[i]);
             }
             Application.Storage.setValue(Store.DELETE_LIST, []);
+            mMenu.refresh();
             Notify.flash(Rez.Strings.queueCleared);
             return;
         }
