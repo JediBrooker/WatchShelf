@@ -11,15 +11,18 @@ class LibraryView extends WatchUi.View {
     private var mMessage;
     private var mStarted;
     private var mLoginTimer;
+    private var mShown;   // between onShow and onHide
 
     function initialize() {
         View.initialize();
         mMessage = WatchUi.loadResource(Rez.Strings.loading);
         mStarted = false;
         mLoginTimer = null;
+        mShown = false;
     }
 
     function onShow() {
+        mShown = true;
         // Start the request only once per view instance. A UI operation from
         // inside onShow is re-entrant and can lock the UI thread, which is why
         // the unconfigured login replacement below is deferred to a timer.
@@ -52,6 +55,7 @@ class LibraryView extends WatchUi.View {
     }
 
     function onHide() {
+        mShown = false;
         // If the view is interrupted before the deferred replacement fires,
         // retry cleanly when it is next shown instead of leaving Loading stuck.
         if (mLoginTimer != null) {
@@ -71,6 +75,10 @@ class LibraryView extends WatchUi.View {
 
     // Got the library list -> show a menu of book libraries.
     function onLibraries(code, data) {
+        // Back left this screen while the request was in flight. Switching now
+        // would replace the menu the user went back to, so drop the result
+        // (if we were only covered, onShow fetches again).
+        if (!mShown) { mStarted = false; return; }
         // Session expired -> re-login instead of a dead-end error.
         if (code == 401) { Login.reauth(); return; }
         if ((code == 200) && (data != null) && (data["libraries"] != null)) {
