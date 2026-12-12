@@ -335,7 +335,9 @@ async function transcode(req, res, u) {
       + ` item=${logField(item, IDRE)} file=${logField(file, INO)} range=${logField(start, NUM)}-${logField(end, NUM)}`
       + ` clientGone=${!res.writableFinished}`);
   });
-  if (!item || !file || !token || !CT[fmt] || !IDRE.test(item) || !INO.test(file) || !SPEEDS.has(speed)) { res.writeHead(400).end('bad params'); return; }
+  // hasOwn, not CT[fmt]: a plain lookup also finds Object.prototype names
+  // (fmt=constructor, fmt=__proto__), which are not formats.
+  if (!item || !file || !token || !Object.hasOwn(CT, fmt) || !IDRE.test(item) || !INO.test(file) || !SPEEDS.has(speed)) { res.writeHead(400).end('bad params'); return; }
   if ((start != null && !NUM.test(start)) || (end != null && !NUM.test(end))) { res.writeHead(400).end('bad range'); return; }
   // Fresh token BEFORE ffmpeg fetches (ffmpeg's internal request can't refresh
   // itself; over a long download the accessToken would otherwise expire mid-book).
