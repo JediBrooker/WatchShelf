@@ -127,6 +127,11 @@ PATH), then expose it the same way (step 3 above).
   wait included, kept under Cloudflare's 100 s), `FFMPEG_RW_TIMEOUT_MS` (default
   20000) and `TRANSCODE_CONCURRENCY` (default 3, extra requests queue). A chunk
   that hits the limit gets a 5xx, which the watch retries.
+- **Capturing what the watch receives**: set `TRANSCODE_CAPTURE_DIR` (in Docker use a path
+  on the persistent volume, e.g. `/data/capture`) and every audio chunk and
+  cover served to the watch is copied there byte-for-byte for review, named
+  after the request (`<item>_<file>_<start>-<end>_<speed>_<fmt>`,
+  `cover_<item>_<width>.jpg`) and overwritten on re-fetch. Unset = off.
 - **Logs** have one `transcode status=… ms=… queuedMs=… item=… file=… range=…
   clientGone=…` line per chunk request. `status=504` means ffmpeg ran out of time,
   `503` that the request never left the queue, `502` that ffmpeg failed (a stalled

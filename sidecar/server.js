@@ -33,7 +33,7 @@ import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { readFile, readdir, unlink } from 'node:fs/promises';
+import { mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const ABS  = (process.env.ABS_URL || '').replace(/\/+$/, '');
@@ -93,6 +93,11 @@ const TRANSCODE_TIMEOUT_MS = posIntEnv('TRANSCODE_TIMEOUT_MS', 90000);
 // so a source stalled for good takes about 3x this plus backoff to fail (63s by
 // default, inside the wall-clock limit) and a passing blip just resumes.
 const FFMPEG_RW_TIMEOUT_MS = posIntEnv('FFMPEG_RW_TIMEOUT_MS', 20000);
+// Flaggable troubleshooting capture: either false or a directory path. When
+// set, every audio chunk and cover the sidecar serves to the watch is copied
+// there byte-for-byte for review (ffprobe/listen) - exactly what the watch
+// received, without needing anything from it. Unset/off writes nothing.
+const CAPTURE = process.env.TRANSCODE_CAPTURE_DIR || false;
 // ffmpeg processes for m4a chunks at once; further requests wait their turn.
 const TRANSCODE_CONCURRENCY = posIntEnv('TRANSCODE_CONCURRENCY', 3);
 // STOP PERIODIC RE-LOGIN - per user, keeping each user's own identity.
@@ -121,6 +126,8 @@ if (!ABS) { console.error('ABS_URL is required (e.g. http://127.0.0.1:13378)'); 
 // fmt=m4a2/m4a3 are protocol guards; m4a3 additionally carries playback speed.
 // 'm4a' keeps the legacy ADTS behavior for older watch builds.
 const CT   = { mp3: 'audio/mpeg', m4a: 'audio/aac', m4a2: 'audio/mp4', m4a3: 'audio/mp4' };
+// Capture filename extension per fmt (m4a chunks are ADTS, so .aac is honest).
+const EXT = { mp3: '.mp3', m4a: '.aac', m4a2: '.m4a', m4a3: '.m4a' };
 const IDRE = /^[A-Za-z0-9_\-]+$/, NUM = /^[0-9]+$/;
 // ABS file ids are filesystem inodes as decimal strings. Node reports a 64-bit
 // inode above 2^63 as negative (seen on rclone/FUSE mounts), and ABS keeps that
@@ -320,6 +327,16 @@ function queueFfmpeg(start) {
 // that failed validation, which also keeps a crafted value out of the log.
 const logField = (value, pattern) => (value != null && value.length <= 128 && pattern.test(value) ? value : '-');
 
+// Best-effort copy of a delivered payload into TRANSCODE_CAPTURE_DIR. Fire-and-forget:
+// a capture failure logs and continues, never delaying or failing the answer.
+// Filenames are built only from validated params (item IDRE, file INO, numeric
+// range/speed, CT's fmt keys, cover width), so no request value can carry a
+// path here; a re-fetch overwrites its file, keeping the directory bounded.
+const capture = (name, buf) => {
+  if (!CAPTURE) { return; }
+  writeFile(join(CAPTURE, name), buf).catch((e) => console.error(`capture failed (${name}):`, e.message));
+};
+
 async function transcode(req, res, u) {
   const receivedAt = Date.now();
   let queuedMs = 0;
@@ -405,6 +422,7 @@ async function transcode(req, res, u) {
         if (code !== 0 || sourceReadFailed(stderr)) { drop(); failTranscode(res, stderr); return; }
         try {
           const buf = await readFile(out);
+          capture(`${item}_${file}_${start ?? 'x'}-${end ?? 'x'}_${speed}_${fmt}${EXT[fmt]}`, buf);
           res.writeHead(200, { 'Content-Type': CT[fmt], 'Content-Length': buf.length, 'Cache-Control': 'no-store' });
           res.end(buf);
         } catch (e) {
@@ -450,6 +468,7 @@ async function transcode(req, res, u) {
     if (cancelled) { return; }
     if (code !== 0) { failTranscode(res, ffmpegStderr()); return; }
     const buf = Buffer.concat(parts);
+    capture(`${item}_${file}_${start ?? 'x'}-${end ?? 'x'}_${speed}_${fmt}${EXT[fmt]}`, buf);
     res.writeHead(200, { 'Content-Type': CT[fmt], 'Content-Length': buf.length, 'Cache-Control': 'no-store' });
     res.end(buf);
   });
@@ -494,6 +513,7 @@ async function cover(req, res, u) {
       done = true;
       if (code !== 0 || parts.length === 0) { if (!res.headersSent) { res.writeHead(502).end('resize failed'); } return; }
       const out = Buffer.concat(parts);
+      capture(`cover_${item}_${w}.jpg`, out);
       res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': out.length, 'Cache-Control': 'no-store' });
       res.end(out);
     });
@@ -972,6 +992,7 @@ readdir(tmpdir()).then((names) => {
     if (n.startsWith('watchshelf-') && n.endsWith('.m4a')) { unlink(join(tmpdir(), n)).catch(() => {}); }
   }
 }).catch(() => {});
+if (CAPTURE) { mkdir(CAPTURE, { recursive: true }).catch((e) => console.error('capture dir unusable:', e.message)); }
 
 const BIND = process.env.BIND || '127.0.0.1';
 server.listen(PORT, BIND, () => console.log(`WatchShelf sidecar ${BIND}:${PORT} -> ${ABS} (audio ${TRANSCODE_AUDIO_BITRATE_KBPS} kbps, ${TRANSCODE_AUDIO_CHANNELS} channel${TRANSCODE_AUDIO_CHANNELS === 1 ? '' : 's'}, ${TRANSCODE_AUDIO_SAMPLE_RATE} Hz, aac_coder ${TRANSCODE_AAC_CODER})`));
