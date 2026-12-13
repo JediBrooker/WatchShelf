@@ -1,7 +1,7 @@
-# Connect IQ store listing — b47 (prepared, not yet published)
+# Connect IQ store listing — b48 (prepared, not yet published)
 
 Physical Venu 4 charging and unattended Wi-Fi behavior still need validation.
-Upload the matching b47 package before copying these blocks into the store
+Upload the matching b48 package before copying these blocks into the store
 fields. Updating this file or the store text does not update the installed
 binary. Confirm the accepted package and the on-watch build tag match the notes.
 
@@ -77,7 +77,7 @@ Open source, MIT licensed: github.com/JediBrooker/WatchShelf
 
 ---
 
-## What's New — b47
+## What's New — b48
 
 > A changelog, newest build first, covering **everything since b35**, the
 > previous public build. Most users jump the whole span at once, so every build
@@ -89,7 +89,7 @@ Open source, MIT licensed: github.com/JediBrooker/WatchShelf
 > install method gets its own command.
 
 ```
-WATCHSHELF b47
+WATCHSHELF b48
 
 UPDATE YOUR SIDECAR FIRST
 
@@ -109,6 +109,16 @@ or downloads will fail. In your sidecar folder:
 Image: ghcr.io/jedibrooker/watchshelf:latest (amd64 and arm64).
 
 CHANGELOG SINCE b35
+
+b48
+- Fixed: a book split into many files downloaded but opened to a blank
+  player. Reported by @vacy.
+- Fixed: a long book could fail with "Media Error Occurred" when playback
+  started. Found and fixed by @koto60.
+- Fixed: Back on the library Loading screen no longer opens the library
+  picker a moment later. Fixed by @koto60.
+- Sidecar: DEBUG_CAPTURE_DIR keeps a copy of everything sent to the watch,
+  for troubleshooting. Added by @vacy.
 
 b47
 - Before downloading a book too big for the music space your watch gives
@@ -142,14 +152,10 @@ b43
   Sync now continues from the same part without selecting the book again.
 
 b42
-- Automatic podcast downloads, off by default. Choose a podcast library,
-  Shows, a show, then Automatic downloads. Keep 1-5 unfinished episodes per
-  show, with order and speed choices. Optional removal of finished episodes
-  waits for confirmed progress. Automatic sync needs the watch on charge;
-  Sync now works without. Manage up to 10 shows under Downloaded, Podcast
-  downloads.
-- Sleep timer: Off, 5, 15, 20, 30, 45, 60, 90 or 120 minutes, from a book's
-  menu or phone settings. Playback stops at the end of the current part.
+- Automatic podcast downloads, off by default: keep 1-5 unfinished episodes
+  per show, for up to 10 shows. Choose a podcast library, Shows, a show.
+  Automatic sync needs the watch on charge; Sync now works without.
+- Sleep timer, 5 to 120 minutes, from a book's menu or phone settings.
 - Fixed: Audiobookshelf API keys entered in Garmin Connect settings now work,
   including for SSO accounts.
 
@@ -162,22 +168,18 @@ b40
 - "Made in Australia" row at the foot of the Downloaded menu.
 
 b39
-- First run offers setup from your phone (Garmin Connect, WatchShelf,
-  Settings) before the on-watch keyboard. Connect IQ Store installs only.
+- First run offers setup from your phone before the on-watch keyboard.
+  Connect IQ Store installs only.
 
-b38
-- Change a book's playback speed after downloading it. WatchShelf keeps the
-  previous speed when there is room, so switching back is instant.
-
-b37
-- Playback speed per book: 1.0x, 1.25x, 1.5x, 1.75x or 2.0x.
+b37, b38
+- Playback speed per book, 1.0x to 2.0x. Change it after downloading; the
+  previous speed is kept when there is room.
 
 b36
 - Podcasts: shows browse like authors and episodes like books, with progress
   per episode. Episodes must be downloaded in Audiobookshelf.
 - Optional proxy header locks the sidecar to your watch. Set it under
   Downloaded, Proxy header, or in Garmin Connect.
-- Prebuilt sidecar images for amd64 and arm64.
 - Fixed: books with several hundred parts hung or failed to play. Found and
   fixed by @Ayfteyd7Od and @idanbauer.
 - Fixed: login crashed on vivoactive 4 / 4s and Venu / Venu D. They now get
@@ -185,6 +187,6 @@ b36
 - Fixed: listening on the watch could overwrite a newer position from
   another device.
 
-With thanks to @alt-13, @idanbauer, @Ayfteyd7Od, @treyg, @pbzdyl, @MavericSB
-and @psasnal, whose fixes and features make up most of this release.
+With thanks to @alt-13, @idanbauer, @Ayfteyd7Od, @treyg, @pbzdyl, @MavericSB,
+@psasnal, @koto60 and @vacy for their fixes, features and reports.
 ```

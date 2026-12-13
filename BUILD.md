@@ -125,6 +125,14 @@ Monkey C tests passed on the `fr255sm`, `fenix7` and `venu445mm` simulators,
 and all 57 sidecar tests passed. The new storage prompt was checked on the
 `fr255sm` simulator, whose confirmation dialog shows only two short lines.
 
+b48 rechecked on 14 December 2026 with SDK 9.2.0: all 151 device/firmware
+builds passed, and every build in the package carries the b48 tag. All 114
+Monkey C tests passed on the `fr255sm`, `fenix7` and `venu445mm` simulators,
+and all 61 sidecar tests passed. The many-file playlist fix (#114) was checked
+in the simulator only, where the watchdog is enforced in app mode; the crash
+log off the reporter's watch decodes to the code path it changes. It has not
+been run on a physical watch.
+
 b41 also passed all 45 Monkey C tests on the `fenix847mm` simulator and all
 18 sidecar tests (`npm test` in `sidecar/`). The text-only About row renders on
 that simulator. Confirm the startup-crash fix on the reported physical watch

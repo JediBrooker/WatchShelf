@@ -50,6 +50,32 @@ For store builds there is also Garmin's
 [Error Reporting Application](https://developer.garmin.com/connect-iq/core-topics/exception-reporting-tool/),
 which symbolicates automatically from the `debug.xml` inside the uploaded `.iq`.
 
+## Store builds need the package's own symbols
+
+`make package` is a **release** build (`-r`); `make build` is a debug build.
+Their program counters differ, so a `<tag>-<device>.debug.xml` written by
+`make build` decodes a log from a **Store** install to plausible but wrong
+frames. Measured on issue #114: a b47 log off a fenix 7 decoded against
+`b47-fenix7.debug.xml` gave a stack that was not a possible call chain;
+against a release build of the same source it gave the exact chain
+(`Chunks.at` from `BookStore.appendPlaylist` from
+`ContentIterator.buildPlaylist`).
+
+A log with a `Store-Version:` line came from a Store install. Decode it
+against `<tag>-<device>.store.debug.xml`. Those files are copied out of the
+package itself, which carries one `debug.xml` per part number and is a 7-zip
+archive:
+
+```bash
+mkdir /tmp/iq && tar -xf bin/WatchShelf.iq -C /tmp/iq
+cp /tmp/iq/006-B3906-00/debug.xml debug-symbols/b48-fenix7.store.debug.xml
+```
+
+The same file comes out of `monkeyc -d <device> -r ...` at the release's
+source, which is how to get Store symbols for a tag whose `.iq` is gone.
+**Keep each release's `.iq`**: it holds exact symbols for every device, and
+only a few are committed here.
+
 ## Regenerating symbols for a tag
 
 Symbols are reproducible from source, so any missing tag+device can be rebuilt
@@ -84,3 +110,4 @@ happened to build for at the time, which is exactly why b29–b34 are gone.
 | b37 | `fenix8solar51mm`, `vivoactive4`, `fr965`, `fenix7` |
 | b38 | `fenix8solar51mm`, `vivoactive4`, `fr965`, `fenix7` |
 | b39 | `fenix8solar51mm`, `vivoactive4`, `fr965`, `fenix7` — the current store build |
+| b48 | `fenix7`, `fenix847mm`; Store symbols (`.store.debug.xml`) for `fenix7`, `fenix847mm`, `fr255sm` |
