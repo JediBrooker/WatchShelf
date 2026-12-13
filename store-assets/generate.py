@@ -127,8 +127,9 @@ def watch(screen_draw_fn, D=900, bezel=True):
     d.ellipse([cx-sr,cy-sr,cx+sr,cy+sr], outline=(70,66,62), width=int(S*0.006))
     return img.resize((D,D), Image.LANCZOS)
 
-def menu_screen(title, rows, focus_idx):
-    """returns a draw-fn rendering a Garmin Menu2-style list"""
+def menu_screen(title, rows, focus_idx, thumb=(-30, -6)):
+    """returns a draw-fn rendering a Garmin Menu2-style list. `thumb` is the
+    scrollbar thumb's start/end angle; move it down for a scrolled list."""
     def fn(d, cx, cy, sr):
         top = cy - sr
         S = sr*2
@@ -152,7 +153,7 @@ def menu_screen(title, rows, focus_idx):
         # scrollbar arc hint
         d.arc([cx-sr*0.97,cy-sr*0.97,cx+sr*0.97,cy+sr*0.97], start=-32, end=32,
               fill=(60,56,52), width=int(sr*0.03))
-        d.arc([cx-sr*0.97,cy-sr*0.97,cx+sr*0.97,cy+sr*0.97], start=-30, end=-6,
+        d.arc([cx-sr*0.97,cy-sr*0.97,cx+sr*0.97,cy+sr*0.97], start=thumb[0], end=thumb[1],
               fill=ORANGE, width=int(sr*0.03))
     return fn
 
@@ -253,11 +254,15 @@ screens = {
  "screen_1_library": menu_screen("All Books",
      [("Project Hail Mary","Andy Weir"),("The Way of Kings","Sanderson"),
       ("Dune","Frank Herbert"),("Children of Time","Tchaikovsky")], 0),
+ # PlayMenu's subtitle is how much of the chosen download is on the watch.
  "screen_2_playmenu": menu_screen("Play downloaded",
-     [("Project Hail Mary","103 parts"),("Dune","287 parts"),
-      ("All Systems Red","41 parts")], 0),
+     [("Project Hail Mary","100% synced"),("Dune","62% synced"),
+      ("All Systems Red","100% synced")], 0),
+ # BookActionMenu, scrolled one row past Resume so the speed and sleep-timer
+ # rows show: Resume / Play from start / Playback speed / Sleep timer / Delete.
  "screen_3_bookactions": menu_screen("Project Hail Mary",
-     [("Resume",None),("Play from start",None),("Delete from watch",None)], 0),
+     [("Play from start",None),("Playback speed","1.25x"),
+      ("Sleep timer","30 min"),("Delete from watch",None)], 1, thumb=(-14, 10)),
 }
 def save_screen(rgba, path, bg=(14, 12, 10)):
     """Connect IQ 'Screen Images' must be < 150 KB. These are flat UI mockups,
