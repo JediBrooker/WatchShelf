@@ -63,6 +63,49 @@ function longBookPlaylistBuilds(logger) {
 }
 
 // ---------------------------------------------------------------------------
+// #107: the first START used to build a whole-book refId table from Storage
+// inside one callback, which tripped the watchdog on a long book. A part's
+// progress facts now come from the playlist, and must still match the book's
+// derived layout across file boundaries.
+// ---------------------------------------------------------------------------
+(:test)
+function progressLookupReadsThePlaylist(logger) {
+    var item = "__watchshelf_lookup__";
+    var durs = [195, 360, 400];               // parts cross both file edges
+    var total = Chunks.total(durs);
+    // Lay the book down as SyncDelegate would (it fits in one page).
+    Application.Storage.setValue("trk:" + item,
+        { "title" => "Test Book", "author" => "Tester", "durs" => durs,
+          "first" => 0, "speed" => 100 });
+    var refs = [];
+    for (var k = 0; k < total; ++k) { refs.add("ref" + k.toString()); }
+    Application.Storage.setValue("trkc:" + item + ":0", refs);
+    Application.Storage.setValue(Store.BOOK_INDEX, [item]);
+
+    var delegate = new ContentDelegate({ "item" => item, "mode" => "start" });
+    for (var i = 0; i < total; ++i) {
+        var c = Chunks.at(durs, i);
+        var hit = delegate.lookup("ref" + i.toString());
+        Test.assertEqual(hit[0], item);
+        Test.assertEqual(hit[1], c["start"]);
+        Test.assertEqual(hit[2], 195 + 360 + 400);
+        Test.assertMessage(hit[3] == (i == total - 1), "only the last part is final");
+        Test.assertEqual(hit[4], c["cend"] - c["cstart"]);
+        Test.assertEqual(hit[5], 100);
+    }
+    Test.assertMessage(delegate.lookup("not_a_part") == null, "unknown refId has no part");
+
+    // Clean up every key this test wrote, and the sleep timer it armed.
+    Application.Storage.deleteValue("trkc:" + item + ":0");
+    Application.Storage.deleteValue("trk:" + item);
+    Application.Storage.deleteValue(Store.BOOK_INDEX);
+    SleepTimer.deadline = null;
+    SleepTimer.sessionMinutes = null;
+    logger.debug("every part's progress facts come from the playlist");
+    return true;
+}
+
+// ---------------------------------------------------------------------------
 // #48: the login state machine, driven the way the keyboard drives it. On a
 // device without WatchUi.TextPicker this is the path that used to die before a
 // single character could be typed.

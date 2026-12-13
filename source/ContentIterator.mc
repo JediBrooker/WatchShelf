@@ -97,13 +97,24 @@ class ContentIterator extends Media.ContentIterator {
         return Media.REPEAT_MODE_OFF;
     }
 
-    // Read-only test seams. The playlist arrays are private, but their SIZE
-    // and per-index ordering are exactly the contract the long-book watchdog
-    // fix has to preserve - and the simulator offers no scripted UI driver to
-    // observe them through, so IntegrationTests reads them here.
+    // Read-only access to the private playlist arrays. ContentDelegate maps a
+    // playback callback's refId to its part through indexOf/startAt/spanAt.
+    // They are also test seams: SIZE and per-index ordering are exactly the
+    // contract the long-book watchdog fix has to preserve - and the simulator
+    // offers no scripted UI driver to observe them through, so
+    // IntegrationTests reads them here.
     function size()      { return mPlaylist.size(); }
     function startAt(i)  { return mStarts[i]; }
     function globalAt(i) { return mGlobals[i]; }
+    function spanAt(i)   { return mSpans[i]; }
+
+    // Playlist position of a refId, or -1.
+    function indexOf(refId) {
+        for (var i = 0; i < mPlaylist.size(); ++i) {
+            if (mPlaylist[i].equals(refId)) { return i; }
+        }
+        return -1;
+    }
 
     function get() {
         return validForward(mIndex, true);
