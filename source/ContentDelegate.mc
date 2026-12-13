@@ -7,7 +7,7 @@ using Toybox.System;
 class ContentDelegate extends Media.ContentDelegate {
 
     private var mIterator;
-    private var mProgressLookup; // refId => [item,start,duration,isFinal,span,speed], lazy
+    private var mBookInfo;       // [duration,finalStart,speed] of mSelectedItem, lazy
     private var mArtItemId;      // book whose cover is currently on the player
     private var mArgs;           // args for the NEXT iterator reset
     private var mSelectedItem;   // one book for this playback session
@@ -24,7 +24,7 @@ class ContentDelegate extends Media.ContentDelegate {
         ContentDelegate.initialize();
         mArgs = resolveArgs(args);
         mSelectedItem = (mArgs != null) ? mArgs["item"] : null;
-        mProgressLookup = null;
+        mBookInfo = null;
         mArtItemId = null;
         mResumeGuardItem = null;
         mResumeFloor = 0;
@@ -129,54 +129,50 @@ class ContentDelegate extends Media.ContentDelegate {
         }
     }
 
-    // { refId => [itemId,start,bookDuration,isActualFinalPart,chunkSpan,speed] },
-    // built once
-    // per playback
-    // session (the downloaded set can't change while the player is running -
-    // syncs and playback are separate app modes). bookDuration is the sum of
-    // the book's per-file durations, or null on records from older builds.
-    function ensureLookup() {
-        if (mProgressLookup != null) { return; }
-        mProgressLookup = {};
-        var index = Application.Storage.getValue(Store.BOOK_INDEX);
-        if (index == null) { index = []; }
-        for (var b = 0; b < index.size(); ++b) {
-            if ((mSelectedItem == null) || !index[b].equals(mSelectedItem)) {
-                continue;
-            }
-            var meta = BookStore.get(index[b]);
-            var total = null;
-            if ((meta != null) && (meta["durs"] != null)) {
-                total = 0;
-                var durs = meta["durs"];
-                for (var d = 0; d < durs.size(); ++d) { total += durs[d]; }
-            }
-            var finalStart = null;
-            if ((meta != null) && (meta["durs"] != null)) {
-                var n = Chunks.total(meta["durs"]);
-                if (n > 0) {
-                    var last = Chunks.at(meta["durs"], n - 1);
-                    if (last != null) { finalStart = last["start"]; }
-                }
-            }
-            var perBook = {};
-            BookStore.addLookup(index[b], b, perBook);
-            var refIds = perBook.keys();
-            for (var i = 0; i < refIds.size(); ++i) {
-                var start = perBook[refIds[i]][1];
-                var span = (perBook[refIds[i]].size() > 2) ? perBook[refIds[i]][2] : null;
-                // ACTIVE variant's speed - meta["speed"] is only the primary
-                // slot's, and the book may be playing the alternate.
-                mProgressLookup[refIds[i]] = [index[b], start, total,
-                    (finalStart != null) && (start == finalStart), span,
-                    BookStore.activeSpeed(index[b])];
+    // [bookDuration, finalPartStart, speed] for the selected book, read once
+    // per playback session (the downloaded set can't change while the player
+    // is running - syncs and playback are separate app modes). bookDuration is
+    // the sum of the book's per-file durations, or null on records from older
+    // builds.
+    function ensureBookInfo() {
+        if (mBookInfo != null) { return; }
+        var meta = BookStore.get(mSelectedItem);
+        var total = null;
+        var finalStart = null;
+        if ((meta != null) && (meta["durs"] != null)) {
+            var durs = meta["durs"];
+            total = 0;
+            for (var d = 0; d < durs.size(); ++d) { total += durs[d]; }
+            var n = Chunks.total(durs);
+            if (n > 0) {
+                var last = Chunks.at(durs, n - 1);
+                if (last != null) { finalStart = last["start"]; }
             }
         }
+        // ACTIVE variant's speed - meta["speed"] is only the primary slot's,
+        // and the book may be playing the alternate.
+        mBookInfo = [total, finalStart, BookStore.activeSpeed(mSelectedItem)];
+    }
+
+    // [itemId,start,bookDuration,isActualFinalPart,chunkSpan,speed] for one
+    // part of the selected book, or null. The iterator's playlist already
+    // holds every part's start and span, so read them from there: building a
+    // whole-book refId table from Storage on the first START did work
+    // proportional to the book inside one callback, which can trip the
+    // watchdog on a long book (#107).
+    function lookup(refId) {
+        if (mSelectedItem == null) { return null; }
+        var i = mIterator.indexOf(refId);
+        if (i < 0) { return null; }
+        ensureBookInfo();
+        var start = mIterator.startAt(i);
+        return [mSelectedItem, start, mBookInfo[0],
+            (mBookInfo[1] != null) && (start == mBookInfo[1]),
+            mIterator.spanAt(i), mBookInfo[2]];
     }
 
     function syncProgress(refId, songEvent, positionInChapter) {
-        ensureLookup();
-        var hit = mProgressLookup[refId];
+        var hit = lookup(refId);
         if (hit == null) { return; }
         var finished = (songEvent == Media.SONG_EVENT_COMPLETE) && hit[3];
         // Some firmware delivers a trailing notify/pause/stop for the final
@@ -238,8 +234,7 @@ class ContentDelegate extends Media.ContentDelegate {
     // is no per-track artwork field). null restores the system default art.
     // Skipped when the book hasn't changed - chunks are ~3 minutes apart.
     function showArt(refId) {
-        ensureLookup();
-        var hit = mProgressLookup[refId];
+        var hit = lookup(refId);
         var itemId = (hit != null) ? hit[0] : null;
         if ((itemId == null) && (mArtItemId == null)) { return; }
         if ((itemId != null) && (mArtItemId != null) && itemId.equals(mArtItemId)) { return; }
