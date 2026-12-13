@@ -33,7 +33,7 @@ import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const ABS  = (process.env.ABS_URL || '').replace(/\/+$/, '');
@@ -95,9 +95,12 @@ const TRANSCODE_TIMEOUT_MS = posIntEnv('TRANSCODE_TIMEOUT_MS', 90000);
 const FFMPEG_RW_TIMEOUT_MS = posIntEnv('FFMPEG_RW_TIMEOUT_MS', 20000);
 // Flaggable troubleshooting capture: either false or a directory path. When
 // set, every audio chunk and cover the sidecar serves to the watch is copied
-// there byte-for-byte for review (ffprobe/listen) - exactly what the watch
-// received, without needing anything from it. Unset/off writes nothing.
-const CAPTURE = process.env.TRANSCODE_CAPTURE_DIR || false;
+// there byte-for-byte, mirroring every transfer in full. This is what the
+// sidecar sent, not proof of what the watch received. Unset/off writes nothing.
+const CAPTURE = process.env.DEBUG_CAPTURE_DIR || false;
+// How long transfers to the watch must stay quiet before the capture dir's
+// total size is logged (see captureDirSize). The tests shorten this.
+const CAPTURE_QUIET_MS = boundedIntEnv('DEBUG_CAPTURE_QUIET_MS', 600000, 1000, 2147483647);
 // ffmpeg processes for m4a chunks at once; further requests wait their turn.
 const TRANSCODE_CONCURRENCY = posIntEnv('TRANSCODE_CONCURRENCY', 3);
 // STOP PERIODIC RE-LOGIN - per user, keeping each user's own identity.
@@ -329,16 +332,60 @@ function queueFfmpeg(start) {
 // Only ever log validated fields here, never req.url or the whole query string:
 // the watch's token is a query parameter. Rejected requests log '-' for anything
 // that failed validation, which also keeps a crafted value out of the log.
-const logField = (value, pattern) => (value != null && value.length <= 128 && pattern.test(value) ? value : '-');
+const ID_MAX = 128;
 
-// Best-effort copy of a delivered payload into TRANSCODE_CAPTURE_DIR. Fire-and-forget:
+const logField = (value, pattern) => (value != null && value.length <= ID_MAX && pattern.test(value) ? value : '-');
+
+// Request ids get the same bound logField applies: a longer id logs as '-'
+// anyway, and on the capture routes it would push a filename past the
+// filesystem's name limit.
+const validId = (id) => !!id && id.length <= ID_MAX && IDRE.test(id);
+
+// No request marks "the sync ended" - the watch only ever stops asking. Each
+// capture write re-arms a quiet timer, and when nothing has been delivered for
+// CAPTURE_QUIET_MS one line reports the capture dir's accumulated size, so the
+// growth stays visible without a log line per served payload.
+let captureSizeTimer = null;
+const captureDirSize = () => {
+  captureSizeTimer = null;
+  readdir(CAPTURE, { withFileTypes: true }).then((entries) => Promise.all(
+    entries.filter((e) => e.isFile()).map((e) => stat(join(CAPTURE, e.name)).then((s) => s.size, () => 0)),
+  )).then((sizes) => {
+    const bytes = sizes.reduce((a, b) => a + b, 0);
+    if (bytes > 0) {
+      console.log(`capture dir ${CAPTURE}: ${sizes.length} file${sizes.length === 1 ? '' : 's'}`
+        + `, ${(bytes / 1048576).toFixed(1)} MB (no transfers for ${Math.ceil(CAPTURE_QUIET_MS / 60000)} min)`);
+    }
+  }).catch(() => {});
+};
+
+// Best-effort copy of a delivered payload into DEBUG_CAPTURE_DIR. Fire-and-forget:
 // a capture failure logs and continues, never delaying or failing the answer.
 // Filenames are built only from validated params (item IDRE, file INO, numeric
 // range/speed, CT's fmt keys, cover width), so no request value can carry a
-// path here; a re-fetch overwrites its file, keeping the directory bounded.
+// path here; a re-fetch overwrites its file, but a new transfer adds new
+// files, so over time the directory mirrors every transfer in full.
 const capture = (name, buf) => {
   if (!CAPTURE) { return; }
+  // Validation bounds a name's characters but not always its length (the range
+  // digits aren't length-capped): past the filesystem's 255-byte name limit
+  // the write could only fail on ENAMETOOLONG, so skip and keep the log line
+  // bounded (same cap as logField).
+  if (name.length > 255) { console.error('capture failed (name too long):', name.slice(0, ID_MAX) + '...'); return; }
+  clearTimeout(captureSizeTimer);
+  captureSizeTimer = setTimeout(captureDirSize, CAPTURE_QUIET_MS);
   writeFile(join(CAPTURE, name), buf).catch((e) => console.error(`capture failed (${name}):`, e.message));
+};
+
+// The /files answer goes through the same capture as the binary payloads, with
+// the same naming rules (validated item id, re-fetch overwrites). Its payload
+// includes the requesting user's progress - noted in the docs. Other JSON
+// routes and the /login answer (the sid is a live credential) stay out of the
+// capture dir.
+const reply = (res, name, obj) => {
+  const body = JSON.stringify(obj);
+  capture(`${name}.json`, body);
+  res.writeHead(200, jsonHead).end(body);
 };
 
 async function transcode(req, res, u) {
@@ -358,7 +405,7 @@ async function transcode(req, res, u) {
   });
   // hasOwn, not CT[fmt]: a plain lookup also finds Object.prototype names
   // (fmt=constructor, fmt=__proto__), which are not formats.
-  if (!item || !file || !token || !Object.hasOwn(CT, fmt) || !IDRE.test(item) || !INO.test(file) || !SPEEDS.has(speed)) { res.writeHead(400).end('bad params'); return; }
+  if (!item || !file || !token || !Object.hasOwn(CT, fmt) || !validId(item) || !INO.test(file) || !SPEEDS.has(speed)) { res.writeHead(400).end('bad params'); return; }
   if ((start != null && !NUM.test(start)) || (end != null && !NUM.test(end))) { res.writeHead(400).end('bad range'); return; }
   // Fresh token BEFORE ffmpeg fetches (ffmpeg's internal request can't refresh
   // itself; over a long download the accessToken would otherwise expire mid-book).
@@ -496,7 +543,7 @@ async function transcode(req, res, u) {
 async function cover(req, res, u) {
   const item = u.searchParams.get('item'), token = u.searchParams.get('token');
   let w = Number(u.searchParams.get('w') || '96');
-  if (!item || !token || !IDRE.test(item)) { res.writeHead(400).end('bad params'); return; }
+  if (!item || !token || !validId(item)) { res.writeHead(400).end('bad params'); return; }
   if (!Number.isFinite(w) || w < 16) { w = 96; }
   if (w > 256) { w = 256; }   // hard cap - never hand the watch a big image to decode
   const access = await accessOrReply(token, replyText(res));
@@ -804,7 +851,7 @@ const collections = (q, s, u) => groupsOrPod(q, s, u, 'collections', (d) => ({ c
 
 async function files(req, res, u) {
   const item = u.searchParams.get('item'), token = u.searchParams.get('token');
-  if (!item || !token || !IDRE.test(item)) { fail(res, 400, 'bad params'); return; }
+  if (!item || !token || !validId(item)) { fail(res, 400, 'bad params'); return; }
   try {
     const { item: itemId, episode } = splitId(item);
     const d = await absJson(`/api/items/${encodeURIComponent(itemId)}?expanded=1&include=progress`, token);
@@ -815,7 +862,7 @@ async function files(req, res, u) {
       const ep = (m.episodes || []).find((x) => x.id === episode);
       if (!ep || !ep.audioFile) { fail(res, 404, 'episode not found'); return; }
       const p = await episodeProgress(itemId, episode, token);
-      res.writeHead(200, jsonHead).end(JSON.stringify({ title: ep.title || 'Episode', author: meta.title || '', files: [{ ino: ep.audioFile.ino, duration: ep.audioFile.duration }], progress: p ? slimProgress(p) : null }));
+      reply(res, `files_${item}`, { title: ep.title || 'Episode', author: meta.title || '', files: [{ ino: ep.audioFile.ino, duration: ep.audioFile.duration }], progress: p ? slimProgress(p) : null });
       return;
     }
     const all = m.audioFiles || [];
@@ -835,7 +882,7 @@ async function files(req, res, u) {
       // kbps lets the watch estimate a book's size against its music storage
       // limit before downloading (issue #101).
       : { title: meta.title || 'Book', author: meta.authorName || '', files: all.map((a) => ({ ino: a.ino, duration: a.duration })), progress, kbps: TRANSCODE_AUDIO_BITRATE_KBPS };
-    res.writeHead(200, jsonHead).end(JSON.stringify(out));
+    reply(res, `files_${item}`, out);
   } catch (e) { fail(res, e.status === 401 ? 401 : 502, String(e.message || 'ABS')); }
 }
 
@@ -898,7 +945,7 @@ function progress(req, res, u) {
 // include contains 'progress'.
 async function progressRead(req, res, u) {
   const item = u.searchParams.get('item'), token = u.searchParams.get('token');
-  if (!item || !token || !IDRE.test(item)) { fail(res, 400, 'bad params'); return; }
+  if (!item || !token || !validId(item)) { fail(res, 400, 'bad params'); return; }
   try {
     const { item: itemId, episode } = splitId(item);
     if (episode) {
@@ -941,6 +988,7 @@ function login(req, res) {
       const sid = randomUUID();
       sessions[sid] = { access, refresh: u.refreshToken || null, user: u.username || u.id || '' };
       saveSessions();
+      // Not captured: the answer carries the sid, a live credential the watch stores.
       res.writeHead(200, jsonHead).end(JSON.stringify({ user: { token: sid } }));
     } catch (e) { fail(res, 502, 'ABS unreachable'); }
   });
@@ -1001,4 +1049,11 @@ readdir(tmpdir()).then((names) => {
 if (CAPTURE) { mkdir(CAPTURE, { recursive: true }).catch((e) => console.error('capture dir unusable:', e.message)); }
 
 const BIND = process.env.BIND || '127.0.0.1';
-server.listen(PORT, BIND, () => console.log(`WatchShelf sidecar ${BIND}:${PORT} -> ${ABS} (audio ${TRANSCODE_AUDIO_BITRATE_KBPS} kbps, ${TRANSCODE_AUDIO_CHANNELS} channel${TRANSCODE_AUDIO_CHANNELS === 1 ? '' : 's'}, ${TRANSCODE_AUDIO_SAMPLE_RATE} Hz, aac_coder ${TRANSCODE_AAC_CODER})`));
+server.listen(PORT, BIND, () => {
+  console.log(`WatchShelf sidecar ${BIND}:${PORT} -> ${ABS}`
+    + ` (audio ${TRANSCODE_AUDIO_BITRATE_KBPS} kbps, ${TRANSCODE_AUDIO_CHANNELS} channel${TRANSCODE_AUDIO_CHANNELS === 1 ? '' : 's'},`
+    + ` ${TRANSCODE_AUDIO_SAMPLE_RATE} Hz, aac_coder ${TRANSCODE_AAC_CODER})`);
+  if (CAPTURE) {
+    console.log(`Capturing transfers to watch into ${CAPTURE}. Only /data persists in Docker - turn capture off when done`);
+  }
+});

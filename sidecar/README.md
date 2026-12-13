@@ -127,11 +127,17 @@ PATH), then expose it the same way (step 3 above).
   wait included, kept under Cloudflare's 100 s), `FFMPEG_RW_TIMEOUT_MS` (default
   20000) and `TRANSCODE_CONCURRENCY` (default 3, extra requests queue). A chunk
   that hits the limit gets a 5xx, which the watch retries.
-- **Capturing what the watch receives**: set `TRANSCODE_CAPTURE_DIR` (in Docker use a path
-  on the persistent volume, e.g. `/data/capture`) and every audio chunk and
-  cover served to the watch is copied there byte-for-byte for review, named
-  after the request (`<item>_<file>_<start>-<end>_<speed>_<fmt>`,
-  `cover_<item>_<width>.jpg`) and overwritten on re-fetch. Unset = off.
+- **Capturing what the sidecar serves**: set `DEBUG_CAPTURE_DIR` (the sidecar runs in
+  Docker, so use a path on the persistent volume, e.g. `/data/capture` — anything else
+  is invisible on the host and vanishes with the container) and every audio chunk and
+  cover served to the watch is copied there byte-for-byte for review, named after the
+  request (`<item>_<file>_<start>-<end>_<speed>_<fmt>`, `cover_<item>_<width>.jpg`)
+  and overwritten on re-fetch. The `/files` answer is copied as `files_<item>.json`
+  too — note it includes the requesting user's progress. The `/login` reply is
+  not copied: it carries the watch's session id. Capture mirrors every transfer
+  in full, so the directory grows with your listening — turn it off when done.
+  Once transfers have been quiet for a while (`DEBUG_CAPTURE_QUIET_MS`, 10 minutes
+  by default) the sidecar logs the directory's total size. Unset = off.
 - **Logs** have one `transcode status=… ms=… queuedMs=… item=… file=… range=…
   clientGone=…` line per chunk request. `status=504` means ffmpeg ran out of time,
   `503` that the request never left the queue, `502` that ffmpeg failed (a stalled

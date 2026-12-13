@@ -34,7 +34,7 @@ services:
       # Troubleshooting: set a path and every audio chunk / cover served to the
       # watch is copied there byte-for-byte for review. /data/capture sits on
       # the persistent volume below (empty = off).
-      - TRANSCODE_CAPTURE_DIR=${TRANSCODE_CAPTURE_DIR:-}
+      - DEBUG_CAPTURE_DIR=${DEBUG_CAPTURE_DIR:-}
     volumes:
       - watchshelf-data:/data
     extra_hosts:
