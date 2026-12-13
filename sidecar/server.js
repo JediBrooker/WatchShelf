@@ -228,7 +228,11 @@ function ffArgs(srcUrl, token, fmt, start, end, out, speed) {
   // ID3 text frames) silently breaks native playback on real hardware with no
   // error surfaced to the app. -id3v2_version 0 additionally suppresses ffmpeg's
   // own default encoder tag, so the mp3 output carries no ID3 tag at all.
-  a.push('-map_metadata', '-1', '-id3v2_version', '0');
+  // -map_chapters -1: ffmpeg copies the source's chapter list by default, so a
+  // chunk cut from a chaptered book (most .m4b files) carried empty chapter
+  // markers and a reference to a chapter track that is not in the file. The
+  // watch uses neither, and every chunk should have the same layout.
+  a.push('-map_metadata', '-1', '-map_chapters', '-1', '-id3v2_version', '0');
   if (speed !== 100) { a.push('-filter:a', `atempo=${speed / 100}`); }
   // Always TRANSCODE to AAC (not stream-copy) regardless of source codec -
   // "always re-encode to a known-good target", so any book (mp3-sourced or
@@ -352,7 +356,9 @@ async function transcode(req, res, u) {
       + ` item=${logField(item, IDRE)} file=${logField(file, INO)} range=${logField(start, NUM)}-${logField(end, NUM)}`
       + ` clientGone=${!res.writableFinished}`);
   });
-  if (!item || !file || !token || !CT[fmt] || !IDRE.test(item) || !INO.test(file) || !SPEEDS.has(speed)) { res.writeHead(400).end('bad params'); return; }
+  // hasOwn, not CT[fmt]: a plain lookup also finds Object.prototype names
+  // (fmt=constructor, fmt=__proto__), which are not formats.
+  if (!item || !file || !token || !Object.hasOwn(CT, fmt) || !IDRE.test(item) || !INO.test(file) || !SPEEDS.has(speed)) { res.writeHead(400).end('bad params'); return; }
   if ((start != null && !NUM.test(start)) || (end != null && !NUM.test(end))) { res.writeHead(400).end('bad range'); return; }
   // Fresh token BEFORE ffmpeg fetches (ffmpeg's internal request can't refresh
   // itself; over a long download the accessToken would otherwise expire mid-book).
