@@ -166,8 +166,8 @@ test('DEBUG_CAPTURE_DIR copies chunks, the cover and the /files answer byte-for-
     rmSync(sideTmp, { recursive: true, force: true });
   };
   try {
-    // The startup log warns that capture is active and where it writes.
-    assert.ok(finish().includes(`Capturing transfers to watch into ${captureDir}.`), 'startup log warns about the capture dir');
+    // The startup log says capture is active and names the dir.
+    assert.ok(finish().includes(`Capture is ON: copying everything served to the watch into ${captureDir}.`), 'startup log names the capture dir');
     const sessionId = await login(base);
     // The capture write is fire-and-forget and not atomic, so accept a file
     // only after two identical reads in a row (a poll can otherwise see it
@@ -236,8 +236,13 @@ test('DEBUG_CAPTURE_DIR copies chunks, the cover and the /files answer byte-for-
     // best proxy for a completed sync. Only writes re-arm the timer, so this is
     // the one final report of the full directory (readdirSync above proved it
     // holds exactly the four expected files).
-    await new Promise((resolveWait) => setTimeout(resolveWait, 1500));
-    const sizeLines = [...finish().matchAll(/capture dir (\S+): (\d+) files?, ([\d.]+) MB/g)];
+    // Poll the log instead of sleeping through the quiet spell: a fixed sleep
+    // races slow runners, while the poll ends only on the line itself.
+    let sizeLines = [];
+    for (let attempt = 0; attempt < 50 && sizeLines.length === 0; attempt += 1) {
+      await new Promise((resolveWait) => setTimeout(resolveWait, 100));
+      sizeLines = [...finish().matchAll(/capture dir (\S+): (\d+) files?, ([\d.]+) MB/g)];
+    }
     assert.ok(sizeLines.length >= 1, 'quiet spell logs the capture dir size');
     const lastSize = sizeLines[sizeLines.length - 1];
     assert.equal(lastSize[1], captureDir, 'size log names the capture dir');
@@ -279,7 +284,7 @@ test('DEBUG_CAPTURE_DIR unset: capture stays off, serving unchanged, nothing wri
     // responses above finish; give fire-and-forget writes a moment to settle.
     await new Promise((resolveWait) => setTimeout(resolveWait, 200));
     const log = finish();
-    assert.ok(!log.includes('Capturing transfers to watch'), 'no capture warning when unset');
+    assert.ok(!log.includes('Capture is ON'), 'no capture warning when unset');
     assert.ok(!log.includes('capture failed'), 'no capture attempt when unset');
     assert.ok(!log.includes('capture dir '), 'no capture size report when unset');
     const stray = readdirSync(off).filter((n) => /^(files_|cover_|book_)/.test(n));

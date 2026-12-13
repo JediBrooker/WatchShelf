@@ -1054,6 +1054,6 @@ server.listen(PORT, BIND, () => {
     + ` (audio ${TRANSCODE_AUDIO_BITRATE_KBPS} kbps, ${TRANSCODE_AUDIO_CHANNELS} channel${TRANSCODE_AUDIO_CHANNELS === 1 ? '' : 's'},`
     + ` ${TRANSCODE_AUDIO_SAMPLE_RATE} Hz, aac_coder ${TRANSCODE_AAC_CODER})`);
   if (CAPTURE) {
-    console.log(`Capturing transfers to watch into ${CAPTURE}. Only /data persists in Docker - turn capture off when done`);
+    console.log(`Capture is ON: copying everything served to the watch into ${CAPTURE}. Turn it off when done`);
   }
 });
