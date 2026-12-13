@@ -328,8 +328,12 @@ function podcastLongManualTailFitsAndPlaysWithoutWholeBookArrays(logger) {
     var it = new ContentIterator({ "item" => PodcastFixtures.MANUAL, "mode" => "start" });
     var c = Chunks.at(job["durs"], job["base"]);
     Test.assertEqual(it.size(), 1); Test.assertEqual(it.startAt(0), c["start"]);
-    var lookup = {}; BookStore.addLookup(PodcastFixtures.MANUAL, 0, lookup);
-    Test.assertEqual(lookup["__podcast_fixture_ref__"][1], c["start"]);
+    // The same part as a playback event resolves it (ContentDelegate.lookup).
+    var delegate = new ContentDelegate({ "item" => PodcastFixtures.MANUAL, "mode" => "start" });
+    var hit = delegate.lookup("__podcast_fixture_ref__");
+    Test.assertEqual(hit[1], c["start"]);
+    Test.assertEqual(hit[4], c["cend"] - c["cstart"]);
+    SleepTimer.deadline = null; SleepTimer.sessionMinutes = null;
     PodcastFixtures.clear(); return true;
 }
 

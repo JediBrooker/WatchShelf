@@ -134,42 +134,46 @@ function manyFileBookPlaylistBuilds(logger) {
     Application.Storage.setValue("trkc:" + item + ":0", page);
     Application.Storage.setValue(Store.BOOK_INDEX, [item]);
 
-    // Both calls the player makes when this book is opened: the playlist
-    // (ContentIterator) and the progress lookup (ContentDelegate.ensureLookup).
-    // Each must walk the file list ONCE. This run cannot trip the watchdog
+    // Opening the book builds the playlist (ContentDelegate -> ContentIterator).
+    // That must walk the file list ONCE. This run cannot trip the watchdog
     // itself (the simulator does not enforce it under -t), so the work is
-    // counted instead: before the fix each call took 8,170 steps.
+    // counted instead: before the fix the build took 8,170 steps.
     Chunks.steps = 0;
-    var it = new ContentIterator({ "item" => item, "mode" => "start" });
+    var delegate = new ContentDelegate({ "item" => item, "mode" => "start" });
+    var it = delegate.getContentIterator();
     var playlistSteps = Chunks.steps;
-    Chunks.steps = 0;
-    var lookup = {};
-    BookStore.addLookup(item, 0, lookup);
-    var lookupSteps = Chunks.steps;
     Test.assertMessage(playlistSteps <= durs.size(),
         "playlist build walked the file list " + playlistSteps + " steps for 78 files");
-    Test.assertMessage(lookupSteps <= durs.size(),
-        "progress lookup walked the file list " + lookupSteps + " steps for 78 files");
-
     Test.assertEqual(it.size(), total);
-    Test.assertEqual(lookup.size(), total);
+
     // Every part must sit exactly where Chunks.at() puts it, including the
-    // short tails that many-file books are full of.
+    // short tails that many-file books are full of - in the playlist, and in
+    // what a playback event for that part resolves to (#107's lookup).
+    Chunks.steps = 0;
+    var lookupSteps = 0;
     for (var k = 0; k < total; k += 23) {
+        var before = Chunks.steps;
+        var hit = delegate.lookup("ref" + k.toString());
+        lookupSteps += Chunks.steps - before;
         var c = Chunks.at(durs, k);
         Test.assertEqual(it.startAt(k), c["start"]);
         Test.assertEqual(it.globalAt(k), k);
-        var hit = lookup["ref" + k.toString()];
         Test.assertEqual(hit[1], c["start"]);
-        Test.assertEqual(hit[2], c["cend"] - c["cstart"]);
-        Test.assertEqual(hit[3], k);
+        Test.assertEqual(hit[4], c["cend"] - c["cstart"]);
+        Test.assertMessage(!hit[3], "part " + k + " is not the final part");
     }
     var last = Chunks.at(durs, total - 1);
     Test.assertEqual(it.startAt(total - 1), last["start"]);
+    Test.assertMessage(delegate.lookup("ref" + (total - 1).toString())[3], "last part is final");
+    // The lookup finds the final part's start once per session and nothing more.
+    Test.assertMessage(lookupSteps <= durs.size(),
+        "playback lookups walked the file list " + lookupSteps + " steps for 78 files");
 
     Application.Storage.deleteValue("trkc:" + item + ":0");
     Application.Storage.deleteValue("trk:" + item);
     Application.Storage.deleteValue(Store.BOOK_INDEX);
+    SleepTimer.deadline = null;
+    SleepTimer.sessionMinutes = null;
 
     logger.debug("built a " + total + "-part playlist over 78 files, no watchdog");
     return true;
