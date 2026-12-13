@@ -221,7 +221,11 @@ function ffArgs(srcUrl, token, fmt, start, end, out, speed) {
   // ID3 text frames) silently breaks native playback on real hardware with no
   // error surfaced to the app. -id3v2_version 0 additionally suppresses ffmpeg's
   // own default encoder tag, so the mp3 output carries no ID3 tag at all.
-  a.push('-map_metadata', '-1', '-id3v2_version', '0');
+  // -map_chapters -1: ffmpeg copies the source's chapter list by default, so a
+  // chunk cut from a chaptered book (most .m4b files) carried empty chapter
+  // markers and a reference to a chapter track that is not in the file. The
+  // watch uses neither, and every chunk should have the same layout.
+  a.push('-map_metadata', '-1', '-map_chapters', '-1', '-id3v2_version', '0');
   if (speed !== 100) { a.push('-filter:a', `atempo=${speed / 100}`); }
   // Always TRANSCODE to AAC (not stream-copy) regardless of source codec -
   // "always re-encode to a known-good target", so any book (mp3-sourced or
