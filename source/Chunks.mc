@@ -21,6 +21,12 @@ module Chunks {
     // audio, plenty for a watch.
     const MAX_TOTAL = 1500;
 
+    // Test seam: how many entries of a durs array at() and Cursor have stepped
+    // over. The playback watchdog cannot be tested directly - the simulator does
+    // not enforce it during `monkeydo -t` runs - so the tests pin the amount of
+    // work instead (see manyFileBookPlaylistBuilds). Nothing else reads it.
+    var steps = 0;
+
     // True if two per-file duration arrays describe the same audio. Used to
     // detect server-side duration drift on a partially-downloaded book -
     // resumed chunk boundaries derive from the NEW durs while recorded start
@@ -118,6 +124,7 @@ module Chunks {
         if (k < 0) { return null; }
         var n = 0; var offset = 0;
         for (var f = 0; f < durs.size(); ++f) {
+            steps += 1;
             var d = durs[f]; if (d <= 0) { continue; }
             var count = fileCount(d, n == 0);
             if (k < n + count) {
@@ -130,5 +137,64 @@ module Chunks {
             n += count; offset += d;
         }
         return null;
+    }
+
+    // at() for a caller that visits MANY chunks of one book in ascending order.
+    // at() walks the file list from the top on every call, so asking it for
+    // each part of a book costs parts x files: a 207-part book in 78 files took
+    // 8,170 steps to build its playlist and was killed by the watchdog as the
+    // player opened (issue #114). A Cursor remembers which file it is in and
+    // only ever moves forward, so the same build is one pass over the files.
+    // It holds four numbers, never an O(chunks) array.
+    //
+    // seek(k) returns false exactly where at(durs, k) returns null. After a
+    // true result, `start` and `span` describe chunk k: at()'s "start", and
+    // its "cend" - "cstart". Seeking backwards is allowed; it starts over.
+    class Cursor {
+        var start;          // book-absolute seconds where the chunk begins
+        var span;           // playable seconds in the chunk
+
+        private var mDurs;
+        private var mFile;    // index into mDurs of the file being looked at
+        private var mBase;    // global index of that file's first chunk
+        private var mOffset;  // book-absolute seconds where that file begins
+        private var mCount;   // chunks in that file, or -1 when not yet known
+
+        function initialize(durs) {
+            mDurs = durs;
+            start = 0; span = 0;
+            rewind();
+        }
+
+        function rewind() {
+            mFile = 0; mBase = 0; mOffset = 0; mCount = -1;
+        }
+
+        function seek(k) {
+            if (k < 0) { return false; }
+            if (k < mBase) { rewind(); }
+            var files = mDurs.size();
+            while (mFile < files) {
+                var d = mDurs[mFile];
+                if (mCount < 0) { mCount = Chunks.fileCount(d, mBase == 0); }
+                if (k < mBase + mCount) {
+                    var local = k - mBase;
+                    var pos = (mBase == 0)
+                        ? ((local == 0) ? 0 : Chunks.FIRST + (local - 1) * Chunks.LEN)
+                        : local * Chunks.LEN;
+                    var end = pos + ((k == 0) ? Chunks.FIRST : Chunks.LEN);
+                    if (end > d) { end = d; }
+                    start = mOffset + pos;
+                    span = end - pos;
+                    return true;
+                }
+                // fileCount() is 0 for an empty file, so it adds no chunks,
+                // and at() skips its duration the same way.
+                if (d > 0) { mBase += mCount; mOffset += d; }
+                mFile += 1; mCount = -1;
+                Chunks.steps += 1;
+            }
+            return false;
+        }
     }
 }

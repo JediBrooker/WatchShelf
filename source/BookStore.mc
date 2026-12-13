@@ -55,7 +55,7 @@ module BookStore {
     // (which would have wiped every download).
     //
     // Only the ACTIVE variant is visible to playback: count(), first(),
-    // saveChunk(), addLookup() and appendPlaylist() resolve it internally, so
+    // saveChunk() and appendPlaylist() resolve it internally, so
     // every existing caller is unchanged. Exactly two places must span BOTH -
     // addRefIds(), or the end-of-sync orphan sweep evicts the parked copy the
     // moment it is no longer active, and deleteBook().
@@ -243,7 +243,7 @@ module BookStore {
 
     // Delete a book: evict every recorded chunk from the media cache, then
     // drop its pages and metadata. One page in memory at a time. Pages are
-    // deleted in DESCENDING order: every reader (count/addLookup/this probe)
+    // deleted in DESCENDING order: every reader (count/appendPlaylist/this probe)
     // stops at the first missing page, so an interrupted delete must leave a
     // contiguous 0..m prefix for its retry to find and finish - deleting
     // ascending would strand pages >=1 forever (unreachable keys plus their
@@ -421,40 +421,21 @@ module BookStore {
         }
     }
 
-    // Build { refId => [bookOrder, bookAbsoluteStartSeconds] } for one book
-    // into `out` (a shared lookup dict used by playback). bookOrder is the
-    // caller-supplied position of this book (its BOOK_INDEX slot) - playback
-    // sorts on it NUMERICALLY. Never sort on the title string: Monkey C
-    // String does not support relational operators at runtime (throws
-    // UnexpectedTypeException; compiles silently at typecheck=0), and equal
-    // titles would interleave two books chunk-by-chunk.
-    function addLookup(itemId, order, out) {
-        var meta = get(itemId);
-        if (meta == null) { return; }
-
-        var firstChunk = first(itemId);
-        var local = 0;
-        var p = 0;
-        while (true) {
-            var arr = Application.Storage.getValue(pageKey(itemId, p));
-            if (arr == null) { break; }
-            for (var i = 0; i < arr.size(); ++i) {
-                var k = firstChunk + local;
-                var chunk = (arr[i] != null) ? Chunks.at(meta["durs"], k) : null;
-                if (chunk != null) {
-                    out[arr[i]] = [order, chunk["start"], chunk["cend"] - chunk["cstart"], k];
-                }
-                local += 1;
-            }
-            p += 1;
-        }
-    }
-
-    // Append recorded refs in their download order.
+    // Append one book's recorded refs, in their download order, to the
+    // playlist's parallel arrays: refId, `order`, book-absolute start seconds,
+    // playable span and global chunk index. `order` is the caller-supplied
+    // position of this book (its BOOK_INDEX slot), a NUMBER. Never order books
+    // by title string: Monkey C String does not support relational operators
+    // at runtime (throws UnexpectedTypeException; compiles silently at
+    // typecheck=0), and equal titles would interleave two books chunk-by-chunk.
     function appendPlaylist(itemId, order, playlist, orders, startsOut, spansOut, globalsOut) {
         var meta = get(itemId);
         if (meta == null) { return; }
 
+        // k only ever rises here, so one Cursor serves every part. Calling
+        // Chunks.at() per part costs parts x files and trips the watchdog on a
+        // book split into many files (issue #114).
+        var cursor = new Chunks.Cursor(meta["durs"]);
         var firstChunk = first(itemId);
         var local = 0;
         var p = 0;
@@ -463,12 +444,11 @@ module BookStore {
             if (arr == null) { break; }
             for (var i = 0; i < arr.size(); ++i) {
                 var k = firstChunk + local;
-                var chunk = (arr[i] != null) ? Chunks.at(meta["durs"], k) : null;
-                if (chunk != null) {
+                if ((arr[i] != null) && cursor.seek(k)) {
                     playlist.add(arr[i]);
                     orders.add(order);
-                    startsOut.add(chunk["start"]);
-                    spansOut.add(chunk["cend"] - chunk["cstart"]);
+                    startsOut.add(cursor.start);
+                    spansOut.add(cursor.span);
                     globalsOut.add(k);
                 }
                 local += 1;
