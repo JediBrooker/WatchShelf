@@ -34,6 +34,7 @@ services:
       - TRANSCODE_AUDIO_CHANNELS=${TRANSCODE_AUDIO_CHANNELS:-}
       - TRANSCODE_AUDIO_SAMPLE_RATE=${TRANSCODE_AUDIO_SAMPLE_RATE:-}
       - TRANSCODE_AAC_CODER=${TRANSCODE_AAC_CODER:-}
+      - DEBUG_CAPTURE_DIR=${DEBUG_CAPTURE_DIR:-}
     volumes:
       - watchshelf-data:/data
     extra_hosts:

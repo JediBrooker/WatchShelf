@@ -594,15 +594,16 @@ main() {
   ABS_NETWORK=""
   detect_abs_url
 
-  # Keep user-selected audio quality when the installer is re-run. The other
-  # generated settings are still refreshed from the setup answers/defaults.
-  local preserved_audio_settings=""
+  # Keep user-selected audio quality (and the troubleshooting capture toggle)
+  # when the installer is re-run. The other generated settings are still
+  # refreshed from the setup answers/defaults.
+  local preserved_settings=""
   if [ -f "$SIDECAR_DIR/.env" ]; then
-    preserved_audio_settings="$(grep -E '^(TRANSCODE_AUDIO_BITRATE_KBPS|TRANSCODE_AUDIO_CHANNELS|TRANSCODE_AUDIO_SAMPLE_RATE|TRANSCODE_AAC_CODER)=' "$SIDECAR_DIR/.env" || true)"
+    preserved_settings="$(grep -E '^(TRANSCODE_AUDIO_BITRATE_KBPS|TRANSCODE_AUDIO_CHANNELS|TRANSCODE_AUDIO_SAMPLE_RATE|TRANSCODE_AAC_CODER|DEBUG_CAPTURE_DIR)=' "$SIDECAR_DIR/.env" || true)"
   fi
   {
     printf 'ABS_URL=%s\n' "$ABS_URL"
-    if [ -n "$preserved_audio_settings" ]; then printf '%s\n' "$preserved_audio_settings"; fi
+    if [ -n "$preserved_settings" ]; then printf '%s\n' "$preserved_settings"; fi
   } > "$SIDECAR_DIR/.env"
   ok "Sidecar configured to reach Audiobookshelf at: $ABS_URL"
 

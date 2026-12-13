@@ -31,6 +31,11 @@ services:
       - TRANSCODE_AUDIO_CHANNELS=${TRANSCODE_AUDIO_CHANNELS:-}
       - TRANSCODE_AUDIO_SAMPLE_RATE=${TRANSCODE_AUDIO_SAMPLE_RATE:-}
       - TRANSCODE_AAC_CODER=${TRANSCODE_AAC_CODER:-}
+      # Troubleshooting: set a path and every audio chunk / cover served to the
+      # watch, plus the /files answer (which includes the requesting user's
+      # progress), is copied there byte-for-byte for review. /data/capture sits
+      # on the persistent volume below (empty = off).
+      - DEBUG_CAPTURE_DIR=${DEBUG_CAPTURE_DIR:-}
     volumes:
       - watchshelf-data:/data
     extra_hosts:
