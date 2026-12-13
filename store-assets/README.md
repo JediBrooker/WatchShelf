@@ -20,7 +20,7 @@ artwork. Update it in the same commit as the build it describes.
 | `hero_1440x720.png` | 1440×720 | **Hero Image** |
 | `screen_1_library.png` | 900×900 | **Screenshot** — library browse |
 | `screen_2_playmenu.png` | 900×900 | **Screenshot** — "Play downloaded" book list |
-| `screen_3_bookactions.png` | 900×900 | **Screenshot** — per-book Resume / Play from start / Delete |
+| `screen_3_bookactions.png` | 900×900 | **Screenshot** — per-book actions: Play from start / Playback speed / Sleep timer / Delete |
 | `screen_4_player.png` | 900×900 | **Screenshot** — now-playing player |
 | `cover_1280x640.png` | 1280×640 | Not a CIQ field — GitHub social preview / README banner |
 
