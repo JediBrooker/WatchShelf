@@ -432,6 +432,10 @@ module BookStore {
         var meta = get(itemId);
         if (meta == null) { return; }
 
+        // k only ever rises here, so one Cursor serves every part. Calling
+        // Chunks.at() per part costs parts x files and trips the watchdog on a
+        // book split into many files (issue #114).
+        var cursor = new Chunks.Cursor(meta["durs"]);
         var firstChunk = first(itemId);
         var local = 0;
         var p = 0;
@@ -440,9 +444,8 @@ module BookStore {
             if (arr == null) { break; }
             for (var i = 0; i < arr.size(); ++i) {
                 var k = firstChunk + local;
-                var chunk = (arr[i] != null) ? Chunks.at(meta["durs"], k) : null;
-                if (chunk != null) {
-                    out[arr[i]] = [order, chunk["start"], chunk["cend"] - chunk["cstart"], k];
+                if ((arr[i] != null) && cursor.seek(k)) {
+                    out[arr[i]] = [order, cursor.start, cursor.span, k];
                 }
                 local += 1;
             }
@@ -455,6 +458,8 @@ module BookStore {
         var meta = get(itemId);
         if (meta == null) { return; }
 
+        // One forward pass over the files - see addLookup.
+        var cursor = new Chunks.Cursor(meta["durs"]);
         var firstChunk = first(itemId);
         var local = 0;
         var p = 0;
@@ -463,12 +468,11 @@ module BookStore {
             if (arr == null) { break; }
             for (var i = 0; i < arr.size(); ++i) {
                 var k = firstChunk + local;
-                var chunk = (arr[i] != null) ? Chunks.at(meta["durs"], k) : null;
-                if (chunk != null) {
+                if ((arr[i] != null) && cursor.seek(k)) {
                     playlist.add(arr[i]);
                     orders.add(order);
-                    startsOut.add(chunk["start"]);
-                    spansOut.add(chunk["cend"] - chunk["cstart"]);
+                    startsOut.add(cursor.start);
+                    spansOut.add(cursor.span);
                     globalsOut.add(k);
                 }
                 local += 1;

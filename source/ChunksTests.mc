@@ -147,3 +147,65 @@ function chunksSpansAgreeWithAt(logger) {
     logger.debug("spans()/starts() agree with at() across every chunk of each shape");
     return true;
 }
+
+// Chunks.Cursor is what playback uses to place every cached part (issue #114:
+// asking at() for each part cost parts x files and tripped the watchdog on a
+// 78-file book). It must give exactly at()'s answer for every chunk, however
+// it is driven: in order, skipping ahead, and backwards.
+function cursorMatchesAt(durs, cursor, k) {
+    var at = Chunks.at(durs, k);
+    var found = cursor.seek(k);
+    if (at == null) {
+        Test.assertMessage(!found, "Cursor found chunk " + k + " where at() has none");
+        return;
+    }
+    Test.assertMessage(found, "Cursor missed chunk " + k);
+    Test.assertEqual(cursor.start, at["start"]);
+    Test.assertEqual(cursor.span, at["cend"] - at["cstart"]);
+}
+
+(:test)
+function chunksCursorAgreesWithAt(logger) {
+    var cases = [ [195, 360], [200], [0, 30], [15], [1, 1, 1], [3600], [],
+        [0, 0, 74, 0, 248, 180, 183, 47, 0], [10, 5, 400, 180, 181] ];
+    for (var c = 0; c < cases.size(); ++c) {
+        var durs = cases[c];
+        var total = Chunks.total(durs);
+
+        // In order, the way playback drives it, and one past the end.
+        var cursor = new Chunks.Cursor(durs);
+        for (var k = 0; k <= total; ++k) { cursorMatchesAt(durs, cursor, k); }
+        // Past the end stays past the end, and does not strand the cursor.
+        cursorMatchesAt(durs, cursor, total + 5);
+        cursorMatchesAt(durs, cursor, -1);
+
+        // Backwards from the end: every seek has to start over and still land.
+        for (var k = total - 1; k >= 0; --k) { cursorMatchesAt(durs, cursor, k); }
+
+        // Skipping ahead, as when cached parts are missing from a page.
+        var skipping = new Chunks.Cursor(durs);
+        for (var k = 0; k < total; k += 3) { cursorMatchesAt(durs, skipping, k); }
+    }
+    logger.debug("Cursor agrees with at() in order, backwards and skipping");
+    return true;
+}
+
+// The point of the Cursor: visiting every chunk in order walks the file list
+// once, where at() per chunk walks it once PER CHUNK.
+(:test)
+function chunksCursorWalksFilesOnce(logger) {
+    var durs = new [60];
+    for (var f = 0; f < durs.size(); ++f) { durs[f] = 200 + f; }
+    var total = Chunks.total(durs);
+
+    Chunks.steps = 0;
+    var cursor = new Chunks.Cursor(durs);
+    for (var k = 0; k < total; ++k) {
+        Test.assertMessage(cursor.seek(k), "every derived chunk resolves");
+    }
+    Test.assertMessage(Chunks.steps < durs.size(),
+        "an in-order pass must step each file at most once, took " + Chunks.steps);
+
+    logger.debug("in-order Cursor pass over " + durs.size() + " files took " + Chunks.steps + " steps");
+    return true;
+}

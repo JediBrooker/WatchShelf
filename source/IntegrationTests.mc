@@ -63,6 +63,76 @@ function longBookPlaylistBuilds(logger) {
 }
 
 // ---------------------------------------------------------------------------
+// #114: a mid-sized book split into MANY files was killed by the same watchdog.
+// The playlist build asked Chunks.at() for every cached part, and at() walks
+// the file list from the top, so the build cost parts x files. A one-file book
+// (the fixture above) never shows it: at() stops at file 0. These are the 78
+// per-file durations from the report, truncated to whole seconds exactly as
+// Downloads.queue stores them: 8.4 hours, 207 parts.
+// ---------------------------------------------------------------------------
+(:test)
+function manyFileBookPlaylistBuilds(logger) {
+    var item = "__watchshelf_manyfiles__";
+    var durs = [74, 248, 742, 47, 735, 77, 587, 402, 655, 326, 146, 389, 347,
+        104, 784, 109, 458, 489, 100, 516, 382, 180, 464, 426, 183, 1003, 48,
+        376, 454, 114, 263, 234, 500, 114, 551, 84, 705, 774, 148, 952, 82,
+        385, 1068, 77, 551, 59, 384, 519, 155, 672, 580, 59, 358, 621, 455,
+        167, 452, 827, 671, 136, 519, 84, 504, 301, 114, 657, 203, 389, 106,
+        720, 495, 164, 564, 88, 445, 520, 474, 441];
+    var total = Chunks.total(durs);
+    Test.assertEqual(durs.size(), 78);
+    Test.assertEqual(total, 207);
+
+    Application.Storage.setValue("trk:" + item,
+        { "title" => "Many Files", "author" => "Tester", "durs" => durs,
+          "first" => 0, "speed" => 100 });
+    var page = [];
+    for (var k = 0; k < total; ++k) { page.add("ref" + k.toString()); }
+    Application.Storage.setValue("trkc:" + item + ":0", page);
+    Application.Storage.setValue(Store.BOOK_INDEX, [item]);
+
+    // Both calls the player makes when this book is opened: the playlist
+    // (ContentIterator) and the progress lookup (ContentDelegate.ensureLookup).
+    // Each must walk the file list ONCE. This run cannot trip the watchdog
+    // itself (the simulator does not enforce it under -t), so the work is
+    // counted instead: before the fix each call took 8,170 steps.
+    Chunks.steps = 0;
+    var it = new ContentIterator({ "item" => item, "mode" => "start" });
+    var playlistSteps = Chunks.steps;
+    Chunks.steps = 0;
+    var lookup = {};
+    BookStore.addLookup(item, 0, lookup);
+    var lookupSteps = Chunks.steps;
+    Test.assertMessage(playlistSteps <= durs.size(),
+        "playlist build walked the file list " + playlistSteps + " steps for 78 files");
+    Test.assertMessage(lookupSteps <= durs.size(),
+        "progress lookup walked the file list " + lookupSteps + " steps for 78 files");
+
+    Test.assertEqual(it.size(), total);
+    Test.assertEqual(lookup.size(), total);
+    // Every part must sit exactly where Chunks.at() puts it, including the
+    // short tails that many-file books are full of.
+    for (var k = 0; k < total; k += 23) {
+        var c = Chunks.at(durs, k);
+        Test.assertEqual(it.startAt(k), c["start"]);
+        Test.assertEqual(it.globalAt(k), k);
+        var hit = lookup["ref" + k.toString()];
+        Test.assertEqual(hit[1], c["start"]);
+        Test.assertEqual(hit[2], c["cend"] - c["cstart"]);
+        Test.assertEqual(hit[3], k);
+    }
+    var last = Chunks.at(durs, total - 1);
+    Test.assertEqual(it.startAt(total - 1), last["start"]);
+
+    Application.Storage.deleteValue("trkc:" + item + ":0");
+    Application.Storage.deleteValue("trk:" + item);
+    Application.Storage.deleteValue(Store.BOOK_INDEX);
+
+    logger.debug("built a " + total + "-part playlist over 78 files, no watchdog");
+    return true;
+}
+
+// ---------------------------------------------------------------------------
 // #48: the login state machine, driven the way the keyboard drives it. On a
 // device without WatchUi.TextPicker this is the path that used to die before a
 // single character could be typed.
