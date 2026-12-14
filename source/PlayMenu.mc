@@ -35,9 +35,8 @@ class PlayMenu extends WatchUi.Menu2 {
                 // Percentage of the suffix intentionally selected for this
                 // watch. Already-listened head chunks are omitted, so a fully
                 // cached tail is 100% synced rather than (say) 40% of the whole
-                // book. Legacy records default first() to 0 and retain ordinary
-                // full-book percentage semantics.
-                var needed = Chunks.total(meta["durs"]) - BookStore.first(itemId);
+                // book.
+                var needed = Chunks.total(meta["durs"]) - BookStore.firstHeld(itemId);
                 if (needed > 0) {
                     var pct = ((count * 100) / needed.toFloat()).toNumber();
                     if ((count > 0) && (pct < 1)) { pct = 1; }

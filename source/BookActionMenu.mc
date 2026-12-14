@@ -20,7 +20,7 @@ class BookActionMenu extends WatchUi.Menu2 {
         }
         // Tail-only downloads cannot literally start at 0. Name the action for
         // what the player can do: begin at the earliest downloaded part.
-        var startLabel = (BookStore.first(itemId) > 0)
+        var startLabel = (BookStore.firstHeld(itemId) > 0)
             ? Rez.Strings.playFromDownloadedStart : Rez.Strings.playFromStart;
         addItem(new WatchUi.MenuItem(WatchUi.loadResource(startLabel), null, "start", null));
         // Playback speed lives HERE, on a book you already have, rather than

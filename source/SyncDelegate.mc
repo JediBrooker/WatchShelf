@@ -537,9 +537,8 @@ class WatchShelfSyncDelegate extends Communications.SyncDelegate {
         }
 
         var k = job["done"];
-        var base = (job["base"] != null) ? job["base"] : 0;
         BookStore.ensureMeta(itemId, job["title"], job["author"], job["durs"],
-            base, PlaybackSpeed.normalize(job["speed"]));
+            PlaybackSpeed.normalize(job["speed"]));
         BookStore.saveChunk(itemId, k, refId);
         BookStore.addToIndex(itemId);
 

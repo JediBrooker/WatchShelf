@@ -121,7 +121,7 @@ function podcastDisableCancelsOnlyAutomaticAndKeepsMetadata(logger) {
     PodcastSettings.save(show, "Show", true, 1, "newest", false);
     var generation = PodcastSettings.get(show)["generation"];
     Test.assert(PodcastSettings.claim(automatic, show, generation));
-    BookStore.ensureMeta(automatic, "Episode", "Show", [120], 0, 100);
+    BookStore.ensureMeta(automatic, "Episode", "Show", [120], 100);
     BookStore.saveChunk(automatic, 0, "__pod_settings_fake_ref__");
     BookStore.addToIndex(automatic);
     Test.assert(PodcastSettings.claim("__pod_episode_2", show, generation));

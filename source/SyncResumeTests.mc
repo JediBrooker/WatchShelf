@@ -7,11 +7,12 @@ using Toybox.Test;
 // book. Real callback chains and Storage run below; only transport is replaced.
 (:test)
 module SyncResumeFixtures {
-    // 300s => three chunks: 0-15, 15-195, 195-300.
+    // 500s => three chunks: 0-180, 180-360, 360-500.
     function queueManual() {
         PodcastFixtures.clear();
+        var data = PodcastFixtures.files(); data["files"][0]["duration"] = 500;
         Test.assertMessage(Downloads.queue(PodcastFixtures.MANUAL, 100,
-            PodcastFixtures.files(), false) == null, "manual queued");
+            data, false) == null, "manual queued");
     }
     function job() { return JobStore.get(PodcastFixtures.MANUAL); }
     // Exhaust the in-run retries for the chunk currently in flight.
@@ -49,7 +50,7 @@ function syncDroppedConnectionKeepsManualJobResumable(logger) {
     delegate = new PodcastDelegateHarness();
     delegate.onStartSync();
     Test.assertEqual(delegate.audio, 1);
-    Test.assertMessage(delegate.lastUrl.find("start=15") != null, "resumes at the failed chunk");
+    Test.assertMessage(delegate.lastUrl.find("start=180") != null, "resumes at the failed chunk");
     delegate.callback.invoke(200, new PodcastFakeAudio());
     job = SyncResumeFixtures.job();
     Test.assertEqual(job["done"], 2);

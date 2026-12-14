@@ -89,7 +89,7 @@ module PodcastFixtures {
     function autoJob(id) { own(id); Test.assertMessage(Downloads.queue(id, 100, files(), true) == null, "queued automatic fixture"); }
     function downloaded(id, automatic) {
         if (automatic) { own(id); }
-        BookStore.ensureMeta(id, "Episode", "Show", [300], 0, 100);
+        BookStore.ensureMeta(id, "Episode", "Show", [300], 100);
         BookStore.saveChunk(id, 0, "__podcast_fixture_ref__"); BookStore.addToIndex(id);
     }
     function remote(pos, ts, finished) { return { "currentTime" => pos, "lastUpdate" => ts, "isFinished" => finished, "duration" => 300 }; }
@@ -304,7 +304,7 @@ function podcastSharedQueueBoundsAndPreservesResume(logger) {
     data = PodcastFixtures.files();
     Test.assertMessage(Downloads.queue(PodcastFixtures.MANUAL, 100, data, false) == null, "manual initial job");
     var oldGen = JobStore.get(PodcastFixtures.MANUAL)["gen"];
-    BookStore.ensureMeta(PodcastFixtures.MANUAL, "Episode", "Show", [300], 0, 100);
+    BookStore.ensureMeta(PodcastFixtures.MANUAL, "Episode", "Show", [300], 100);
     BookStore.saveChunk(PodcastFixtures.MANUAL, 0, "__podcast_fixture_ref__");
     BookStore.addToIndex(PodcastFixtures.MANUAL);
     Test.assertMessage(Downloads.queue(PodcastFixtures.MANUAL, 100, data, false) == null, "manual interrupted retry");
@@ -322,7 +322,7 @@ function podcastLongManualTailFitsAndPlaysWithoutWholeBookArrays(logger) {
         "tiny remaining tail of very long source fits chunk cap");
     var job = JobStore.get(PodcastFixtures.MANUAL);
     Test.assertMessage(Chunks.total(job["durs"]) - job["base"] < 5, "only remaining tail queued");
-    BookStore.ensureMeta(PodcastFixtures.MANUAL, "Long", "Show", job["durs"], job["base"], 100);
+    BookStore.ensureMeta(PodcastFixtures.MANUAL, "Long", "Show", job["durs"], 100);
     BookStore.saveChunk(PodcastFixtures.MANUAL, job["base"], "__podcast_fixture_ref__");
     BookStore.addToIndex(PodcastFixtures.MANUAL);
     var it = new ContentIterator({ "item" => PodcastFixtures.MANUAL, "mode" => "start" });

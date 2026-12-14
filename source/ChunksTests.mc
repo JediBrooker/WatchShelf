@@ -7,11 +7,13 @@ function chunksIndexAtBoundaries(logger) {
     var durs = [195, 360];
     Test.assertEqual(Chunks.total(durs), 4);
     Test.assertEqual(Chunks.indexAt(durs, -1), 0);
+    // File 0 is parts 0 (0..180) and 1 (180..195); file 1 is 2 and 3.
     Test.assertEqual(Chunks.indexAt(durs, 0), 0);
-    Test.assertEqual(Chunks.indexAt(durs, 14), 0);
-    Test.assertEqual(Chunks.indexAt(durs, 15), 1);
+    Test.assertEqual(Chunks.indexAt(durs, 179), 0);
+    Test.assertEqual(Chunks.indexAt(durs, 180), 1);
     Test.assertEqual(Chunks.indexAt(durs, 194), 1);
     Test.assertEqual(Chunks.indexAt(durs, 195), 2);
+    Test.assertEqual(Chunks.indexAt(durs, 374), 2);
     Test.assertEqual(Chunks.indexAt(durs, 375), 3);
     Test.assertEqual(Chunks.indexAt(durs, 555), 4);
     Test.assertEqual(Chunks.indexAt(durs, 900), 4);
@@ -87,14 +89,13 @@ function chunksSpansMatchBoundaries(logger) {
     Test.assertEqual(spans.size(), Chunks.total(durs));
     Test.assertEqual(spans.size(), Chunks.starts(durs).size());
 
-    // Chunk 0 is deliberately short so playback is testable almost at once;
-    // every later chunk is a full LEN except a file's final remainder.
-    Test.assertEqual(spans[0], 15);
-    Test.assertEqual(spans[1], 180);
+    // Every chunk is a full LEN except a file's final remainder.
+    Test.assertEqual(spans[0], 180);
+    Test.assertEqual(spans[1], 15);
     Test.assertEqual(spans[2], 180);
     Test.assertEqual(spans[3], 180);
 
-    logger.debug("spans() is parallel to starts() and honors the short first chunk");
+    logger.debug("spans() is parallel to starts() and cuts every file the same way");
     return true;
 }
 
@@ -104,17 +105,14 @@ function chunksSpansMatchBoundaries(logger) {
 function chunksSpansTailRemainder(logger) {
     var durs = [200];
     var spans = Chunks.spans(durs);
-    Test.assertEqual(spans.size(), 3);
-    Test.assertEqual(spans[0], 15);
-    Test.assertEqual(spans[1], 180);
-    Test.assertEqual(spans[2], 5);      // 200 - 195, clamped to the file end
+    Test.assertEqual(spans.size(), 2);
+    Test.assertEqual(spans[0], 180);
+    Test.assertEqual(spans[1], 20);     // 200 - 180, clamped to the file end
 
-    // A zero-length file is skipped WITHOUT consuming the short first chunk:
-    // the FIRST/LEN choice keys off chunks emitted, not the file index.
+    // A zero-length file emits no chunk at all.
     var skipped = Chunks.spans([0, 30]);
-    Test.assertEqual(skipped.size(), 2);
-    Test.assertEqual(skipped[0], 15);
-    Test.assertEqual(skipped[1], 15);
+    Test.assertEqual(skipped.size(), 1);
+    Test.assertEqual(skipped[0], 30);
 
     logger.debug("file-final remainders clamp and empty files consume no chunk");
     return true;
