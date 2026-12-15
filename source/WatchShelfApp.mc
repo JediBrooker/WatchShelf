@@ -59,7 +59,8 @@ class WatchShelfApp extends Application.AudioContentProviderApp {
     // a Menu2, which handles Back itself, so it's returned directly with its
     // delegate - no plain loading view (and no missing-delegate hang).
     function getPlaybackConfigurationView() {
-        return [new DownloadedMenu(), new DownloadedMenuDelegate()];
+        var menu = new DownloadedMenu();
+        return [menu, new DownloadedMenuDelegate(menu)];
     }
 
     // System -> "configure sync": browse ABS libraries -> books -> download.

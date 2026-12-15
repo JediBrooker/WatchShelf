@@ -97,17 +97,29 @@ class GroupDelegate extends WatchUi.Menu2InputDelegate {
     function onSelect(item) {
         var identity = item.getId();
         if ((identity instanceof Toybox.Lang.Dictionary) && (identity["podcast"] == true)) {
-            var menu = new WatchUi.Menu2({ :title => item.getLabel() });
-            menu.addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.podcastEpisodes), null, "episodes", null));
-            menu.addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.podcastAutomatic),
-                PodcastMenus.enabledLabel(PodcastSettings.get(identity["id"])["enabled"]), "automatic", null));
-            WatchUi.pushView(menu, new PodcastBrowseDelegate(mLib, identity["id"], item.getLabel()), WatchUi.SLIDE_LEFT);
+            WatchUi.pushView(new PodcastBrowseMenu(identity["id"], item.getLabel()),
+                new PodcastBrowseDelegate(mLib, identity["id"], item.getLabel()), WatchUi.SLIDE_LEFT);
             return;
         }
         AbsApi.getBookList(mLib, mType, identity, method(:onBooks));
     }
     function onBooks(code, data) { Browse.showBooks(code, data); }
     function onBack() { WatchUi.popView(WatchUi.SLIDE_RIGHT); }
+}
+
+// A podcast in the library: its episodes, and whether it downloads
+// automatically. That is switched in the show's settings, opened on top of
+// this menu, so the Automatic subtitle is refreshed each time it is shown.
+class PodcastBrowseMenu extends WatchUi.Menu2 {
+    private var mShow;
+    function initialize(show, title) {
+        Menu2.initialize({ :title => title });
+        mShow = show;
+        addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.podcastEpisodes), null, "episodes", null));
+        addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.podcastAutomatic),
+            PodcastMenus.enabledLabel(PodcastSettings.get(show)["enabled"]), "automatic", null));
+    }
+    function onShow() { MenuRows.sync(self, new PodcastBrowseMenu(mShow, "")); }
 }
 
 class PodcastBrowseDelegate extends WatchUi.Menu2InputDelegate {
