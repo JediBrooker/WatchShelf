@@ -62,7 +62,8 @@ module StorageCheck {
 
         var meta = BookStore.get(itemId);
         if ((meta != null) && (BookStore.activeSpeed(itemId) == speed)
-            && Chunks.same(meta["durs"], durs) && !Progress.isFinished(itemId)) {
+            && Chunks.same(meta["durs"], durs) && !Progress.isFinished(itemId)
+            && (BookStore.lastHeld(itemId) >= 0)) {
             return secondsFrom(durs, BookStore.nextChunk(itemId));
         }
 

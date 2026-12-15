@@ -86,13 +86,18 @@ module Versions {
         V1 = 0,
         V2 = 1,  // per-chunk SYNC_LIST/TRACKS dicts -> per-book jobs + BookStore
         V3 = 2,  // single SYNC_JOBS dict -> JobStore (one job per key + index)
-        V4 = 3   // chunk format ADTS -> real M4A container (the native player
+        V4 = 3,  // chunk format ADTS -> real M4A container (the native player
                  // derives track duration by parsing the cached file; raw ADTS
                  // has none, so no time indicator). Old cached chunks are the
                  // wrong format and must re-download - the version-change wipe
                  // in WatchShelfApp handles that.
+        V5 = 4   // chunks stored in slots numbered from the start of the book
+                 // (64 per page) instead of pages local to a per-book "first",
+                 // and no 15 s chunk 0, so every chunk boundary in a book's
+                 // first file moved. Old records and cached chunks no longer
+                 // match either; every book must re-download.
     }
-    const current = V4;
+    const current = V5;
     // Visible build tag - bump every build so we can confirm on-watch which
     // build is actually running (the MTP transfer is unreliable). `current` is
     // deliberately NOT bumped alongside it unless a STORED SHAPE changed, since

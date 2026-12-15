@@ -25,7 +25,7 @@ class LastSyncHarness extends PodcastDelegateHarness {
 
 (:test)
 module LastSyncFixtures {
-    // 300s => three chunks: 0-15, 15-195, 195-300.
+    // 500s => three chunks: 0-180, 180-360, 360-500.
     function queueShort() { SyncResumeFixtures.queueManual(); }
     // 3600s => enough chunks that a test can land many in one run.
     function queueLong() {

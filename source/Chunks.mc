@@ -5,13 +5,11 @@
 // dictionary per chunk is what used to blow the 512KB audioContentProvider
 // memory ceiling ("Media Error Occurred", reproduced in the simulator).
 //
-// The very FIRST chunk of a book is deliberately short so there's something
-// to test playback with almost immediately; all later chunks are song-length
-// (~3 min, ~2MB at 96kbps mono), matching how proven ACP apps like Spotify
-// download audio. Arithmetic helpers and array builders preserve the same boundaries.
+// Chunks are song-length (~3 min, ~2MB at 96kbps mono), matching how proven
+// ACP apps like Spotify download audio; a file's last chunk ends where the
+// file does. Arithmetic helpers and array builders preserve the same boundaries.
 module Chunks {
-    const FIRST = 15;    // seconds, global chunk 0 only
-    const LEN   = 180;   // seconds, every other chunk
+    const LEN = 180;   // seconds, every chunk
 
     // Cap on TOTAL chunks on the watch (downloaded + queued, all books).
     // Playback builds O(total chunks) lookup structures inside the 512KB
@@ -43,15 +41,13 @@ module Chunks {
     // Total chunk count across a book's files. durs = [seconds, ...].
     // Integer duration arithmetic keeps metadata validation/resume bounded by
     // MAX_FILES, even when an extremely long book has only a small tail left.
-    function fileCount(d, first) {
+    function fileCount(d) {
         if (d <= 0) { return 0; }
-        var initial = first ? FIRST : LEN;
-        if (d <= initial) { return 1; }
-        return 1 + ((d - initial + LEN - 1) / LEN).toNumber();
+        return ((d + LEN - 1) / LEN).toNumber();
     }
     function total(durs) {
         var n = 0;
-        for (var f = 0; f < durs.size(); ++f) { n += fileCount(durs[f], n == 0); }
+        for (var f = 0; f < durs.size(); ++f) { n += fileCount(durs[f]); }
         return n;
     }
 
@@ -66,7 +62,7 @@ module Chunks {
             if (d <= 0) { continue; }
             var pos = 0;
             while (pos < d) {
-                var size = (out.size() == 0) ? FIRST : LEN;
+                var size = LEN;
                 var end = pos + size;
                 if (end > d) { end = d; }
                 out.add(bookOffset + pos);
@@ -90,10 +86,9 @@ module Chunks {
             var d = durs[f]; if (d <= 0) { continue; }
             if (positionSec < offset + d) {
                 var local = positionSec - offset;
-                if (n == 0) { return (local < FIRST) ? 0 : 1 + ((local - FIRST) / LEN).toNumber(); }
                 return n + (local / LEN).toNumber();
             }
-            n += fileCount(d, n == 0); offset += d;
+            n += fileCount(d); offset += d;
         }
         return n;
     }
@@ -107,7 +102,7 @@ module Chunks {
             if (d <= 0) { continue; }
             var pos = 0;
             while (pos < d) {
-                var size = (out.size() == 0) ? FIRST : LEN;
+                var size = LEN;
                 var end = pos + size;
                 if (end > d) { end = d; }
                 out.add(end - pos);
@@ -126,11 +121,11 @@ module Chunks {
         for (var f = 0; f < durs.size(); ++f) {
             steps += 1;
             var d = durs[f]; if (d <= 0) { continue; }
-            var count = fileCount(d, n == 0);
+            var count = fileCount(d);
             if (k < n + count) {
                 var local = k - n;
-                var pos = (n == 0) ? ((local == 0) ? 0 : FIRST + (local - 1) * LEN) : local * LEN;
-                var end = pos + ((k == 0) ? FIRST : LEN);
+                var pos = local * LEN;
+                var end = pos + LEN;
                 if (end > d) { end = d; }
                 return { "file" => f, "cstart" => pos, "cend" => end, "start" => offset + pos };
             }
@@ -176,13 +171,10 @@ module Chunks {
             var files = mDurs.size();
             while (mFile < files) {
                 var d = mDurs[mFile];
-                if (mCount < 0) { mCount = Chunks.fileCount(d, mBase == 0); }
+                if (mCount < 0) { mCount = Chunks.fileCount(d); }
                 if (k < mBase + mCount) {
-                    var local = k - mBase;
-                    var pos = (mBase == 0)
-                        ? ((local == 0) ? 0 : Chunks.FIRST + (local - 1) * Chunks.LEN)
-                        : local * Chunks.LEN;
-                    var end = pos + ((k == 0) ? Chunks.FIRST : Chunks.LEN);
+                    var pos = (k - mBase) * Chunks.LEN;
+                    var end = pos + Chunks.LEN;
                     if (end > d) { end = d; }
                     start = mOffset + pos;
                     span = end - pos;

@@ -170,7 +170,7 @@ module Downloads {
             // wipe; a different speed does not - the same audio is simply wanted
             // at a different tempo, and the existing encoding is still perfectly
             // good for the speed it was made at.
-            var hardDrift = (forceFull && (BookStore.first(itemId) > 0))
+            var hardDrift = (forceFull && (BookStore.firstHeld(itemId) > 0))
                 || !Chunks.same(meta["durs"], durs)
                 || (!inBookIndex(itemId) && !containsId(JobStore.list(), itemId));
             var speedDrift = (BookStore.activeSpeed(itemId) != speed);
@@ -178,13 +178,13 @@ module Downloads {
             speedOnly = speedDrift && !hardDrift;
         }
 
-        // Preserve the original suffix base whenever this is an interrupted
-        // download. Changing it underneath already-local pages would reinterpret
-        // every cached refId as a different absolute chunk. Only a genuinely new
-        // (or drift-wiped) book derives its first required chunk from progress.
+        // An interrupted download keeps its original base: the earliest chunk
+        // it already holds. Only a genuinely new (or drift-wiped) book derives
+        // its first required chunk from progress.
         var base = 0;
-        if (!drifted && (meta != null)) {
-            base = BookStore.first(itemId);
+        var held = (!drifted && (meta != null)) ? BookStore.firstHeld(itemId) : -1;
+        if (held >= 0) {
+            base = held;
         } else if (!drifted && (oldJob != null) && (oldJob["base"] != null)) {
             base = oldJob["base"];
         } else {
@@ -240,7 +240,7 @@ module Downloads {
                 // exactly the old behaviour rather than failing the download.
                 var keep = (plannedChunks(itemId) + planned + BookStore.count(itemId))
                     <= Chunks.MAX_TOTAL;
-                BookStore.beginVariant(itemId, speed, base, keep);
+                BookStore.beginVariant(itemId, speed, keep);
                 // NOT un-indexed: the book still exists and, when kept, still
                 // has real playable audio in the other slot.
             } else {
@@ -264,11 +264,11 @@ module Downloads {
 
         // One small job per book. `base` is the first GLOBAL chunk still needed
         // when the job was created; listened head chunks are never downloaded.
-        // `done` is also GLOBAL, while BookStore pages are local to meta.first.
-        // An interrupted suffix therefore resumes at first+count without sparse
-        // pages or null placeholders. "gen" still invalidates in-flight bytes
-        // from every superseded job.
-        var done = (!drifted && (meta != null)) ? BookStore.nextChunk(itemId) : base;
+        // `done` is also GLOBAL, like BookStore's slots, so an interrupted
+        // download resumes after the highest chunk it holds. "gen" still
+        // invalidates in-flight bytes from every superseded job.
+        var done = BookStore.nextChunk(itemId);
+        if (done < base) { done = base; }
         JobStore.put(itemId, {
             "inos"   => inos,
             "durs"   => durs,

@@ -102,8 +102,7 @@ PATH), then expose it the same way (step 3 above).
 
 ## Tuning
 
-- **Chunk length** is ~3 min (first chunk 15 s so playback can be tested right
-  after a sync starts), set in the watch app (`source/Chunks.mc`, `FIRST`/`LEN`).
+- **Chunk length** is ~3 min, set in the watch app (`source/Chunks.mc`, `LEN`).
   Smaller → more, smaller downloads; larger → fewer, bigger.
 - **Audio quality** defaults to 96 kbps mono AAC in an M4A container (the real
   container is what gives the player a duration). Set

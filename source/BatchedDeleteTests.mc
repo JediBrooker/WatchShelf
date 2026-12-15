@@ -39,7 +39,7 @@ module DeleteFixtures {
     // Record `n` chunks of fake audio straight into the book's pages (saveChunk
     // would read-modify-write a page per chunk, which is slow for 300 chunks).
     function downloaded(itemId, n, alt) {
-        BookStore.ensureMeta(itemId, "Book", "Author", [n * 180], 0, 100);
+        BookStore.ensureMeta(itemId, "Book", "Author", [n * 180], 100);
         writePages(itemId, BookStore.SLOT_PRIMARY, n);
         if (alt > 0) { writePages(itemId, BookStore.SLOT_ALT, alt); }
         BookStore.addToIndex(itemId);
@@ -51,6 +51,7 @@ module DeleteFixtures {
             var size = (n > BookStore.PAGE_SIZE) ? BookStore.PAGE_SIZE : n;
             var arr = new [size];
             for (var i = 0; i < size; ++i) { arr[i] = "__ws_del_ref_" + p + "_" + i; }
+            BookStore.notePage(itemId, p);
             Application.Storage.setValue(BookStore.pageKeyFor(itemId, slot, p), arr);
             n -= size; p += 1;
         }
@@ -157,7 +158,7 @@ function deleteClearsBothSpeedsAndSeveralBooks(logger) {
     DeleteFixtures.clear();
     DeleteFixtures.downloaded(DeleteFixtures.BOOK, 260, 30);
     // A book with metadata but no audio still has to leave the list.
-    BookStore.ensureMeta(DeleteFixtures.OTHER, "Empty", "Author", [180], 0, 100);
+    BookStore.ensureMeta(DeleteFixtures.OTHER, "Empty", "Author", [180], 100);
     BookStore.addToIndex(DeleteFixtures.OTHER);
     DeleteFixtures.queue([DeleteFixtures.BOOK, DeleteFixtures.OTHER]);
     var delegate = new DeleteHarness();
@@ -214,8 +215,9 @@ function deleteStopsWhenTheBookIsQueuedAgain(logger) {
 (:test)
 function bookStoreDropSomeTakesFromTheEnd(logger) {
     DeleteFixtures.clear();
+    // 260 parts: pages 0-3 full (64 each), page 4 holds 4.
     DeleteFixtures.downloaded(DeleteFixtures.BOOK, 260, 5);
-    // The parked speed goes first, then the last page, keeping 0..m contiguous.
+    // The parked speed goes first, then the last page.
     // What is evicted must be exactly what is cut from the records: anything
     // else leaves records for audio that is gone and audio with no record.
     BookStore.evicted = [];
@@ -224,16 +226,16 @@ function bookStoreDropSomeTakesFromTheEnd(logger) {
     BookStore.evicted = null;
     Test.assertEqual(gone.size(), 8);
     for (var i = 0; i < 5; ++i) { Test.assertEqual(gone[i], "__ws_del_ref_0_" + i); }
-    Test.assertEqual(gone[5], "__ws_del_ref_1_1");
-    Test.assertEqual(gone[7], "__ws_del_ref_1_3");
+    Test.assertEqual(gone[5], "__ws_del_ref_4_1");
+    Test.assertEqual(gone[7], "__ws_del_ref_4_3");
     Test.assertEqual(BookStore.countFor(DeleteFixtures.BOOK, BookStore.SLOT_ALT), 0);
     Test.assertEqual(BookStore.countFor(DeleteFixtures.BOOK, BookStore.SLOT_PRIMARY), 257);
-    var page1 = Application.Storage.getValue(BookStore.pageKeyFor(DeleteFixtures.BOOK, BookStore.SLOT_PRIMARY, 1));
-    Test.assertEqual(page1.size(), 1);
-    Test.assertEqual(page1[0], "__ws_del_ref_1_0");
+    var page4 = Application.Storage.getValue(BookStore.pageKeyFor(DeleteFixtures.BOOK, BookStore.SLOT_PRIMARY, 4));
+    Test.assertEqual(page4.size(), 1);
+    Test.assertEqual(page4[0], "__ws_del_ref_4_0");
     Test.assertEqual(BookStore.dropSome(DeleteFixtures.BOOK, 8), 8);
     Test.assertMessage(Application.Storage.getValue(BookStore.pageKeyFor(DeleteFixtures.BOOK,
-        BookStore.SLOT_PRIMARY, 1)) == null, "emptied page removed");
+        BookStore.SLOT_PRIMARY, 4)) == null, "emptied page removed");
     Test.assertEqual(BookStore.countFor(DeleteFixtures.BOOK, BookStore.SLOT_PRIMARY), 249);
     Test.assertEqual(BookStore.dropSome(DeleteFixtures.BOOK, 1000), 249);
     Test.assertEqual(BookStore.dropSome(DeleteFixtures.BOOK, 8), 0);
