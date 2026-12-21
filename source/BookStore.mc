@@ -14,9 +14,8 @@ using Toybox.System;
 //   "arti:" + itemId          => BitmapResource (menu icon, ~ICON_PX px)
 //
 // BitmapResource is a documented legal Storage value type (since CIQ 3.0.0).
-// Art sizes are chosen to stay well under the 32KB-per-value cap even at
-// 16bpp: 96px^2 * 2B ~= 18KB, 48px^2 * 2B ~= 4.6KB. Art is best-effort
-// everywhere - a missing/failed bitmap must never break sync or playback.
+// Even at 32bpp an 80px square fits the 32KB Storage value cap. The icon
+// keys are legacy and are still cleared on deletion.
 //
 // Chunks are stored as ARRAYS indexed LOCALLY from meta.first, in pages:
 //  - local position == global chunk index - first, so re-recording a chunk
@@ -36,7 +35,7 @@ module BookStore {
     // Cover art pixel sizes (requested from the sidecar AND given to
     // makeImageRequest as :maxWidth/:maxHeight). Sized for the 32KB Storage
     // value cap - see the header comment.
-    const ART_PX  = 96;
+    const ART_PX  = 80;
     const ICON_PX = 48;
 
     function key(itemId) {

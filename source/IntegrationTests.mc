@@ -269,3 +269,24 @@ function playbackSpeedRoundTrips(logger) {
     logger.debug("speed persists, defaults to 1.0x on legacy books, maps to source");
     return true;
 }
+
+// COMPLETE may arrive after next() moved the cursor. START may arrive before
+// it. Delayed and unknown refs must still be resolved by id regardless of order.
+(:test)
+function playbackCallbacksAroundCursor(logger) {
+    DeleteFixtures.clear();
+    var id = DeleteFixtures.BOOK;
+    DeleteFixtures.downloaded(id, 300, 0);
+    var it = new ContentIterator({ "item" => id, "mode" => "start" });
+    it.positionAtBook(0, 15 + 255 * 180);
+    Test.assertEqual(it.indexOf("__ws_del_ref_1_0"), 256);
+    Test.assertEqual(it.indexOf("__ws_del_ref_0_255"), 255);
+    Test.assertEqual(it.indexOf("__ws_del_ref_1_1"), 257);
+    Test.assertEqual(it.indexOf("__ws_del_ref_0_3"), 3);
+    Test.assertEqual(it.indexOf("missing"), -1);
+    it.positionAtBook(0, 300 * 180);
+    Test.assertEqual(it.indexOf("__ws_del_ref_1_43"), 299);
+    Test.assertEqual(it.indexOf("missing"), -1);
+    DeleteFixtures.clear();
+    return true;
+}

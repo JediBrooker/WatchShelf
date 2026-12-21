@@ -8,7 +8,7 @@ class ContentDelegate extends Media.ContentDelegate {
 
     private var mIterator;
     private var mBookInfo;       // [duration,finalStart,speed] of mSelectedItem, lazy
-    private var mArtItemId;      // book whose cover is currently on the player
+    private var mArt;
     private var mArgs;           // args for the NEXT iterator reset
     private var mSelectedItem;   // one book for this playback session
     private var mResumeGuardItem;
@@ -25,7 +25,7 @@ class ContentDelegate extends Media.ContentDelegate {
         mArgs = resolveArgs(args);
         mSelectedItem = (mArgs != null) ? mArgs["item"] : null;
         mBookInfo = null;
-        mArtItemId = null;
+        mArt = new PlayerArt(mSelectedItem);
         mResumeGuardItem = null;
         mResumeFloor = 0;
         mResumeGuardActive = false;
@@ -118,7 +118,7 @@ class ContentDelegate extends Media.ContentDelegate {
                 mSessionFinishedItem = null;
                 mAwaitingResetStart = false;
             }
-            showArt(refId);
+            mArt.show();
             return;
         }
         if (songEvent == Media.SONG_EVENT_PLAYBACK_NOTIFY ||
@@ -227,19 +227,6 @@ class ContentDelegate extends Media.ContentDelegate {
         if (AbsApi.isConfigured()) {
             LiveProgress.submit(hit[0]);
         }
-    }
-
-    // A track started: put its book's cover on the native player screen
-    // (Media.setAlbumArt is THE artwork mechanism for provider apps - there
-    // is no per-track artwork field). null restores the system default art.
-    // Skipped when the book hasn't changed - chunks are ~3 minutes apart.
-    function showArt(refId) {
-        var hit = lookup(refId);
-        var itemId = (hit != null) ? hit[0] : null;
-        if ((itemId == null) && (mArtItemId == null)) { return; }
-        if ((itemId != null) && (mArtItemId != null) && itemId.equals(mArtItemId)) { return; }
-        mArtItemId = itemId;
-        Media.setAlbumArt((itemId != null) ? BookStore.art(itemId) : null);
     }
 
     function onShuffle() {

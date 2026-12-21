@@ -55,7 +55,7 @@ your ABS username, and your ABS password — no settings screen needed for a
 sideloaded install.
 
 The two Properties below exist only for the **Connect IQ Store** path (phone
-settings via Garmin Connect Mobile / Express aren't reachable for a sideloaded
+settings via Connect IQ Store aren't reachable for a sideloaded
 app), and are a fallback if you'd rather not log in on-watch:
 
 | Setting | Example |
@@ -69,7 +69,7 @@ app), and are a fallback if you'd rather not log in on-watch:
 2. Connect the watch by USB - it mounts as a drive.
 3. Copy `bin/WatchShelf.prg` to the watch's **`GARMIN/APPS/`** folder.
 4. Eject. WatchShelf appears under the watch's **Music / audio providers**.
-5. Open it → **Log in** → enter the **sidecar's** URL (not ABS's) + your ABS
+5. Open it → **Browse library → Type on watch** → enter the **sidecar's** URL (not ABS's) + your ABS
    username + password.
 6. **On-device the sidecar MUST be HTTPS on port 443 with a valid CA cert** -
    self-signed / LAN-only / custom-port fails the watch's audio downloader even

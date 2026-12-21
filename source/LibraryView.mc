@@ -43,6 +43,11 @@ class LibraryView extends WatchUi.View {
 
     function openLogin() {
         mLoginTimer = null;
+        // Phone settings may have arrived during the deferred navigation.
+        if (AbsApi.isConfigured()) {
+            AbsApi.getLibraries(method(:onLibraries));
+            return;
+        }
         // Nothing configured at all: offer the phone route before the wheel,
         // which costs ~359 button presses for a first login. A re-login after
         // an expired session keeps the server URL, so it skips this and goes

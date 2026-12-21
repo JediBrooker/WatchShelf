@@ -29,7 +29,7 @@ const makeMedia = (work) => {
   };
   return {
     audio: gen('src.m4a', ['-i', 'sine=frequency=440:duration=12', '-c:a', 'aac', '-ar', '44100']),
-    cover: gen('cover.jpg', ['-i', 'color=c=red:s=16x16', '-frames:v', '1', '-q:v', '6']),
+    cover: gen('cover.jpg', ['-i', 'color=c=red:s=120x240', '-frames:v', '1', '-q:v', '6']),
   };
 };
 
@@ -224,7 +224,14 @@ test('DEBUG_CAPTURE_DIR copies chunks, the cover and the /files answer byte-for-
     assert.deepEqual(await captured('book_1_2-6_100_mp3.mp3'), Buffer.from(await legacy.arrayBuffer()));
     const coverR = await fetch(`${base}/cover?item=book&w=96&token=${sessionId}`);
     assert.equal(coverR.status, 200);
-    assert.deepEqual(await captured('cover_book_96.jpg'), Buffer.from(await coverR.arrayBuffer()));
+    const jpeg = Buffer.from(await coverR.arrayBuffer());
+    assert.deepEqual(await captured('cover_book_96.jpg'), jpeg);
+    // The phone can scale images, but the original response must itself fit
+    // the watch's requested box, including for tall audiobook covers.
+    const decoded = spawnSync('ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-pix_fmt', 'rgb24',
+      '-f', 'rawvideo', 'pipe:1'], { input: jpeg });
+    assert.equal(decoded.status, 0, decoded.stderr.toString());
+    assert.equal(decoded.stdout.length, 48 * 96 * 3);
 
     const expected = ['book_1_2-6_100_m4a3.m4a', 'book_1_2-6_100_mp3.mp3', 'cover_book_96.jpg',
       'files_book.json'];

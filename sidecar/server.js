@@ -527,35 +527,23 @@ async function transcode(req, res, u) {
   });
 }
 
-// GET /cover?item&token[&w] -> the book's cover, HARD-resized by us to `w` px.
-//
-// This must not trust ABS's ?width= param or the watch to scale. The watch
-// fetches this with Communications.makeImageRequest, and image scaling
-// (:maxWidth/:maxHeight) is applied by Garmin Connect Mobile - the PHONE. When
-// the watch downloads over WiFi/LTE with no phone in the path (e.g. a tactix on
-// wifi), nothing downscales: the watch decodes whatever bytes we send straight
-// into its 512KB audioContentProvider heap. A full-res cover (a megapixel JPEG,
-// hundreds of KB) OOMs it, and the sync aborts as the opaque "Media Error
-// Occurred" - the crash reported when selecting ANY book to download. So we
-// re-encode to a small JPEG here with ffmpeg (already a dependency); the watch
-// then only ever decodes a few-KB image, phone or no phone. Auth is ?token=
-// because makeImageRequest can't send headers.
+// Bound both dimensions here as well as on the phone. An unbounded portrait
+// cover can exceed the watch's per-value storage or decode memory budget.
 async function cover(req, res, u) {
   const item = u.searchParams.get('item'), token = u.searchParams.get('token');
   let w = Number(u.searchParams.get('w') || '96');
   if (!item || !token || !validId(item)) { res.writeHead(400).end('bad params'); return; }
   if (!Number.isFinite(w) || w < 16) { w = 96; }
-  if (w > 256) { w = 256; }   // hard cap - never hand the watch a big image to decode
+  w = Math.min(256, Math.floor(w));   // hard cap - never hand the watch a big image to decode
   const access = await accessOrReply(token, replyText(res));
   if (!access) { return; }
   try {
     const r = await fetch(`${ABS}/api/items/${encodeURIComponent(splitId(item).item)}/cover?format=jpeg`, { headers: bearer(access) });
     if (!r.ok) { res.writeHead(r.status === 404 ? 404 : 502).end('ABS ' + r.status); return; }
     const src = Buffer.from(await r.arrayBuffer());
-    // Downscale to w px wide (aspect preserved), re-encode as a small JPEG.
-    // -2 keeps the height even; q:v 6 is a good quality/size tradeoff (~a few KB).
+    // Fit inside the requested box without cropping or stretching.
     const ff = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0',
-      '-vf', `scale=${w}:-2:flags=bilinear`, '-frames:v', '1', '-f', 'mjpeg', '-q:v', '6', 'pipe:1'],
+      '-vf', `scale=${w}:${w}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=bilinear`, '-frames:v', '1', '-f', 'mjpeg', '-q:v', '6', 'pipe:1'],
       { stdio: ['pipe', 'pipe', 'inherit'] });
     const parts = [];
     let done = false;

@@ -148,21 +148,6 @@ module AbsApi {
             + "&token=" + authToken();
     }
 
-    // Cover image URL for Communications.makeImageRequest. Image requests
-    // cannot send custom headers (no :headers option exists on them), so auth
-    // rides in the URL like every other watch-facing sidecar route.
-    // CAUTION: that also means an image request CANNOT carry the optional
-    // reverse-proxy header, so it would be rejected by a proxy configured per
-    // issue #41. Nothing calls this today (cover fetching was removed from the
-    // sync path in b35), but anything that revives it must either pass the
-    // secret some other way or accept that covers break behind a proxy. `px`
-    // bounds what ABS ships over the wire; Garmin Connect Mobile then scales/
-    // dithers to the device's actual capability.
-    function coverUrl(itemId, px) {
-        return sidecarBase() + "/cover?item=" + itemId + "&w=" + px.toString()
-            + "&token=" + authToken();
-    }
-
     function _prop(key) {
         // Properties.getValue throws if the key is undeclared; ours are declared
         // in properties.xml so this is safe, but guard for empty strings.

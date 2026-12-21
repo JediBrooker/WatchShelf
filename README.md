@@ -5,7 +5,11 @@ self-hosted [Audiobookshelf](https://audiobookshelf.org) (ABS) server on a **Gar
 Tactix 8** (and other music-capable Garmin watches). Log in on the watch, browse your
 whole library, download a book, and listen offline — with two-way progress sync.
 
-> **Current source: build `b45`.** Deleting a book now removes it in batches and
+> **Current source build `b49`** adds player covers and guided phone setup.
+> It also reduces the work at track changes. Physical-watch playback still
+> needs testing. See the [transition measurements](docs/playback-transitions.md).
+>
+> Build `b45` — Deleting a book now removes it in batches and
 > moves the progress bar as it goes, instead of sitting at 0% until a long book
 > is entirely gone. Simulator only so far.
 >
@@ -52,7 +56,7 @@ the sidecar**:
 - `/transcode` cuts a small on-demand AAC/M4A chunk out of any file via HTTP Range
   (it never downloads the whole gigabyte), with a real container so the native
   player shows a position/time indicator;
-- `/cover` serves the book's cover for menu thumbnails and player album art;
+- `/cover` serves a small image for the native player;
 - `/login` + `/progress` proxy to ABS, so **Audiobookshelf itself never has to be
   exposed to the internet** — it can stay fully private.
 
@@ -84,10 +88,10 @@ same guide.
   |
   |-- login:    POST {sidecar}/login        -> ABS token (stored; password discarded)
   |-- browse:   GET  {sidecar}/{libraries|continue|list|authors|series|collections}
+  |-- select:   GET  {sidecar}/cover?item    -> optional player art via phone
   |-- open:     GET  {sidecar}/files?item    -> files + saved progress (lean)
   |-- queue:    split only the unlistened suffix into ~3-min chunks
   |-- sync:     GET  {sidecar}/transcode?item&file&start&end -> M4A chunk
-  |             GET  {sidecar}/cover?item                    -> cover art
   |-- play:     native media player -> Bluetooth
   |-- progress: POST {sidecar}/progress      -> sidecar PATCHes ABS
   v
@@ -95,13 +99,20 @@ same guide.
 ```
 
 - **The watch only ever talks to the sidecar.** ABS can stay on a private network.
-- **Two ways to set up.** From the Connect IQ Store, fill `WatchShelf URL` and
-  `Audiobookshelf API key` in **Garmin Connect → WatchShelf → Settings** and the
-  watch never asks for anything. Sideloaded, there are no phone settings, so log
-  in on the watch instead — a system keyboard where the device has one, and a
-  character wheel on `vivoactive4/4s` and `venu/venud`, which don't. A first run
-  offers the choice; a re-login keeps the URL and only asks for what's missing.
-  Only the ABS token is stored, never the password.
+- **Set up on your phone.** For Store installs, choose **Browse library →
+  Use phone (faster)** on the watch. In the **Connect IQ Store** app, open
+  **Device → My Music → WatchShelf → Settings**. Save the HTTPS sidecar URL
+  and Audiobookshelf API key. The watch opens the library when both arrive.
+- **Set up on the watch.** Choose **Browse library → Type on watch** and
+  enter the sidecar URL, ABS username and password. This works for sideloads
+  too. The watch keeps a token and discards the password.
+- **Player covers.** With a phone connected, WatchShelf requests a small
+  cover when you choose a title to download. For existing downloads, open
+  **Play downloaded** and select the title to fetch missing art. Once cached,
+  it works offline. The lists stay text-only. Missing art never holds up
+  playback. A custom proxy header disables new image requests because the
+  [Garmin image API](https://developer.garmin.com/connect-iq/api-docs/Toybox/Communications.html#makeImageRequest-instance_function)
+  cannot send it. Update the sidecar to bound portrait covers in both dimensions.
 - **Chunks** are ~3-min, 96 kbps mono AAC by default in a real M4A container
   (~2 MB) — the container is what lets the native player show a position/time
   indicator. Set `TRANSCODE_AUDIO_BITRATE_KBPS` and
@@ -153,8 +164,8 @@ make build            # -> bin/WatchShelf.prg for the Tactix 8 Solar (fenix8sola
 Sideload `bin/WatchShelf.prg` to the watch's `GARMIN/APPS/` (the tactix 8 is MTP on
 macOS — use OpenMTP or Android File Transfer; power-cycle the watch if a client can't
 see it). WatchShelf appears under the watch's **Music / audio providers**. Open it →
-**Log in** (enter your **sidecar** URL, then your ABS username + password) → **Browse
-library** → **Continue listening / All books / By author / By series / By collection**
+**Browse library** → **Type on watch** (enter your **sidecar** URL, then your ABS
+username and password) → choose a library → **Continue listening / All books / By author / By series / By collection**
 → pick a book → its unlistened tail downloads in chunks.
 
 ## Podcasts
@@ -199,4 +210,4 @@ sidecars continue manual downloads and show **Update sidecar** for automatic syn
 - **Sideloaded installs have no phone settings** (a Connect IQ limitation), so
   their setup is typed on the watch. Entering a URL, username and password on
   the character wheel is roughly 359 button presses — which is why a Store
-  install, where Garmin Connect can supply the same values, is worth preferring.
+  install, where Connect IQ Store can supply the same values, is worth preferring.

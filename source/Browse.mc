@@ -11,9 +11,7 @@ using Toybox.WatchUi;
 // IconMenuItem + a live cover loader here and it OOM'd on real libraries
 // ("Media Error Occurred") - building ~1000 icon-bearing rows alone crosses
 // the ceiling, before any cover even loads. Plain MenuItem is the known-good
-// shape. Cover art lives where it is memory-bounded instead: DownloadedMenu
-// (only books you actually downloaded, icons already in Storage) and the
-// native player (Media.setAlbumArt).
+// shape. Only selecting a title can start a foreground cover request.
 module Browse {
 
     function start(libId, podcast) {

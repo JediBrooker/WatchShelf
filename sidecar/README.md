@@ -17,8 +17,9 @@ internet:
   the watch's native player knows the exact duration and can show a position bar)
   out of any file using an HTTP Range request (it never downloads the whole
   gigabyte — a 3-min chunk is ~2 MB).
-- **`/cover`** — the book's cover image, resized by ABS, for menu thumbnails and
-  the player's album art.
+- **`/cover`** — the sidecar fits the cover inside the requested square and
+  returns a JPEG for the native player. The watch requests it in the foreground
+  with a connected phone, skipping requests when a proxy header is configured.
 - **`/progress`** — forwards the watch's position and final `isFinished` state as a
   real `PATCH` to ABS (Monkey C has no PATCH method).
 
@@ -91,7 +92,7 @@ Prefer to do it by hand, or want to understand each step first? See
    see [GETTING_STARTED.md](GETTING_STARTED.md) for a plain step-by-step guide, one
    for each of Cloudflare Tunnel, nginx, Apache, Caddy, and Traefik.
 4. Verify: `curl https://<whatever you exposed>/health` → `ok`.
-5. On the watch, log in with that URL — **not** your ABS server's URL.
+5. Open **Browse library** on the watch. Follow the [phone or watch setup steps](GETTING_STARTED.md#step-3--log-into-the-watch) using the sidecar URL.
 
 That's it — browse and download a book.
 

@@ -118,5 +118,6 @@ module Versions {
     // b47 asks before downloading a book that won't fit in the music cache; no stored shape changes.
     // b48 builds a many-file book's playlist in one pass and reads playback
     // progress facts from that playlist; no stored shape changes.
-    const tag = "b48";
+    // b49 restores foreground player art with the original per-book key.
+    const tag = "b49";
 }

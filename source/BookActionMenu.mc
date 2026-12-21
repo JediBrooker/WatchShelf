@@ -11,6 +11,7 @@ using Toybox.WatchUi;
 class BookActionMenu extends WatchUi.Menu2 {
 
     private var mItemId;
+    private var mTriedArt = false;
 
     function initialize(itemId, title) {
         Menu2.initialize({ :title => title });
@@ -47,6 +48,10 @@ class BookActionMenu extends WatchUi.Menu2 {
     // already holds changes the speed row and can change the start row.
     function onShow() {
         MenuRows.sync(self, new BookActionMenu(mItemId, ""));
+        if (!mTriedArt) {
+            mTriedArt = true;
+            new BookCover(mItemId).begin();
+        }
     }
 }
 
@@ -150,7 +155,7 @@ class SpeedFetchConfirmDelegate extends WatchUi.ConfirmationDelegate {
             // Reuses the ordinary download path, which already resolves the
             // file list, the resume cursor and every cap - it just carries a
             // different speed.
-            new BookMenuDelegate().downloadAtSpeed(mItemId, mSpeed);
+            new BookDownload(mItemId).start(mSpeed);
         }
         return true;
     }
