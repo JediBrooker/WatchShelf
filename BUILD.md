@@ -133,6 +133,18 @@ in the simulator only, where the watchdog is enforced in app mode; the crash
 log off the reporter's watch decodes to the code path it changes. It has not
 been run on a physical watch.
 
+For b49, `make package` built all 151 eligible firmware variants across
+93 targets from `dfab02e` with SDK 9.2.0. The app ID, signing key and target
+set match b48. The manifest and program signatures verified. Every program
+contains the b49 tag, the cover ticket route and the bounded cache index.
+The same app source passed 130 Monkey C tests on each of `fenix9pro47mm`,
+`descentmk351mm`, `fenix8solar51mm` and `fr645m`. All 62 sidecar tests passed.
+
+Use `bin/WatchShelf-b49.iq` with the [listing and changelog](store-assets/STORE_LISTING.md).
+Before submitting, verify setup, cover retrieval and offline playback on a watch.
+The [track transition measurements](docs/playback-transitions.md) cover app
+processing time. The reported pause still needs a physical-watch comparison.
+
 b41 also passed all 45 Monkey C tests on the `fenix847mm` simulator and all
 18 sidecar tests (`npm test` in `sidecar/`). The text-only About row renders on
 that simulator. Confirm the startup-crash fix on the reported physical watch
