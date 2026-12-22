@@ -1,16 +1,16 @@
-# Connect IQ store listing — b49 (prepared, not yet published)
+# WatchShelf b49 for the Connect IQ Store
 
-Physical Venu 4 charging and unattended Wi-Fi behavior still need validation.
-Upload the matching b49 package before copying these blocks into the store
-fields. Updating this file or the store text does not update the installed
-binary. Confirm the accepted package and the on-watch build tag match the notes.
+Use the four plain-text blocks below with `bin/WatchShelf-b49.iq`.
+The sidecar with cover support is available as `ghcr.io/jedibrooker/watchshelf:latest`.
+The package and text are ready for review. Neither has been submitted to Garmin.
 
-**The store rejects `<` and `>`** ("Illegal characters found") - the menu
-separators here are spelled out in words for that reason. Keep every block
-plain ASCII: em dashes and curly quotes are not worth risking a second
-rejection round-trip. "What's New" allows 4000 characters.
+Before submission, check phone setup and cover retrieval with an HTTPS sidecar,
+then disconnect the phone and play the book again. Compare track transitions
+on a fēnix 9 Pro and a Descent Mk3i. The reported pause remains unconfirmed
+on hardware. Unattended Wi-Fi sync while charging also needs a Venu 4 check.
 
----
+Keep the fields in plain ASCII and avoid angle brackets. What's New has a
+4,000-character limit. Keep the history since b35 in newest-first order.
 
 ## App name
 
@@ -21,176 +21,159 @@ WatchShelf
 ## Short description
 
 ```
-Listen to your own Audiobookshelf library on your watch - offline, with two-way progress sync.
+Play Audiobookshelf books and podcasts offline on your watch. Sync progress across devices.
 ```
-
----
 
 ## Description
 
 ```
-WatchShelf plays audiobooks and podcasts from YOUR OWN self-hosted
-Audiobookshelf server, downloaded onto the watch so you can listen with
-Bluetooth headphones and no phone.
+Download audiobooks and podcasts from your own Audiobookshelf library to
+your Garmin watch. Pair Bluetooth headphones, leave your phone at home and
+pick up where you left off. Sync your progress to continue on another device.
 
-REQUIRES A SELF-HOSTED SETUP
-This app is not a store or a streaming service. You need:
-  1. An Audiobookshelf server (audiobookshelf.org) with your own library.
-  2. The free WatchShelf sidecar running next to it, reachable over HTTPS.
-Without both, the app has nothing to play. Setup guide:
+WHAT YOU NEED
+- A self-hosted Audiobookshelf server with your own books or podcasts.
+- The free WatchShelf sidecar, a small service that prepares audio for your
+  watch. Give the sidecar a public HTTPS address. Audiobookshelf itself can
+  stay private.
+
+Setup guide and source code (MIT license)
 github.com/JediBrooker/WatchShelf
 
-WHY A SIDECAR?
-Audiobooks are often single files of 200 MB - 1 GB. A watch cannot download a
-file that size, or even accept a list of a many-file book. The sidecar cuts
-small on-demand chunks and serves lean listings, so Audiobookshelf itself never
-has to be exposed to the internet - only the sidecar does.
+FIRST-TIME SETUP
+1. On the watch, open WatchShelf, choose Browse library, then Use phone
+   (faster). Keep that screen open.
+2. On your phone, open Connect IQ Store, tap Device and select your watch.
+   Open My Music, then WatchShelf, then Settings.
+3. In WatchShelf URL, enter the sidecar's HTTPS address, for example
+   https://watchshelf.example.com. Leave off /health.
+4. In Audiobookshelf API key, paste a key for a user with download permission.
+   Tap Save. Keep the phone connected until your library opens.
 
-WHAT YOU CAN DO
-  - Browse your whole library: all books, by author, by series, by collection
-  - Continue Listening picks up what you started on any device
-  - Download only the part you have not heard yet
-  - Choose playback speed per book - 1.0x, 1.25x, 1.5x, 1.75x or 2.0x - from
-    the book's own menu, after it is already on your watch
-  - Browse podcast shows and episodes; optionally keep 1-5 unfinished episodes
-    per show, with download order and speed choices
-  - Optional removal of finished automatic episodes after progress is confirmed;
-    Keep on watch protects an episode from automatic removal
-  - Chapter skip, 30-second jumps, and whole-book progress on the player
-  - Optional sleep timer, from 5 minutes to 2 hours; stops after the current part
-  - Two-way progress sync: finish a chapter on the watch, carry on in the car
-  - Save the sidecar URL and ABS API key in Connect IQ Store under Device,
-    My Music, WatchShelf, Settings. You can also log in on the watch.
-  - Up to three player covers cached for offline use. Fetching covers needs
-    an updated sidecar and a connected phone with no custom proxy header.
-  - Optional shared-secret header so a reverse proxy can lock the sidecar to
-    your watch alone
+If you left the setup screen, open Browse library again. You can also choose
+Type on watch and sign in with the sidecar URL and your Audiobookshelf
+username and password.
 
-GOOD TO KNOW
-  - Downloads take a while. A long book is many small chunks by design - that
-    is what keeps it within a watch's memory.
-  - Podcast episodes must already be downloaded in Audiobookshelf.
-  - Automatic podcast downloads start off and request sync while charging.
-    Garmin controls the timing; Sync now also works without charging.
-  - The player's time bar covers the current part; whole-book percentage is
-    shown on the artist line.
+LISTEN OFFLINE
+- Browse by author, series or collection, or open Continue Listening.
+- Download just the part of a book you have left to hear. Long books download
+  in small parts, so allow time for the transfer.
+- Choose a speed from 1.0x to 2.0x per book. Changing speed may download
+  another copy. Switch back instantly if the previous copy is still saved.
+- Skip chapters, jump 30 seconds or set a sleep timer for 5 to 120 minutes.
+  The timer stops playback at the end of the current part.
+- The player shows the time in the current part and your percentage through
+  the whole book on the artist line.
 
-Open source, MIT licensed: github.com/JediBrooker/WatchShelf
+COVER ART
+Update the sidecar and connect your phone. Select a new book to download
+or open an existing title in Play downloaded to fetch its cover. The watch
+keeps up to three covers offline and can clear them to make room for
+progress and downloads. A custom proxy header disables new cover requests.
+
+PODCASTS
+Episodes must already be downloaded in Audiobookshelf. Turn on automatic
+downloads per show to keep 1 to 5 unfinished episodes. Choose the order and
+speed, and optionally remove finished episodes after progress syncs. Select
+Keep on watch to keep an episode.
+
+Automatic downloads are off by default. When enabled, the watch requests
+a sync while charging. Garmin controls when it runs. You can also choose
+Sync now without connecting the charger.
 ```
 
----
-
-## What's New — b49
-
-> A changelog, newest build first, covering **everything since b35**, the
-> previous public build. Most users jump the whole span at once, so every build
-> is listed rather than only the latest. Add each new build at the top.
->
-> The sidecar update comes first for users upgrading from b35. The default `docker-compose.yml`
-> builds from source, so `docker compose pull` alone does not update it; each
-> install method gets its own command.
+## What's New - b49
 
 ```
 WATCHSHELF b49
 
-UPDATE YOUR SIDECAR FIRST
+- Book covers are back on the player. Update the sidecar, connect your
+  phone and select a title in Play downloaded. Up to three covers stay
+  available offline. Custom proxy headers disable new cover requests.
+- Cover requests use a short-lived ticket for one image. Your API key or
+  login token stays out of the image URL.
+- Choose Use phone (faster) to see where to enter your settings in Connect IQ
+  Store. Your library opens when both settings arrive.
+- Menus now refresh when you return. See new downloads, updated progress,
+  speed changes and podcast settings without reopening the app. Thanks @koto60.
+- The player does less work when moving between parts of a long book.
 
-Upgrading from b35? Update the sidecar before the watch app so downloads work.
+UPDATE THE SIDECAR
 
-  Prebuilt image (docker-compose.ghcr.yml):
-    docker compose -f docker-compose.ghcr.yml pull
-    docker compose -f docker-compose.ghcr.yml up -d
+Cover art requires the latest sidecar. If you are upgrading from b35,
+update the sidecar before downloading books.
+Run the commands for your installation from the sidecar directory.
 
-  Built from source (docker-compose.yml):
-    git pull
-    docker compose up -d --build
+Prebuilt image
+  docker compose -f docker-compose.ghcr.yml pull
+  docker compose -f docker-compose.ghcr.yml up -d
 
-  Installed with install.sh: run the installer again.
+Built from source
+  git pull
+  docker compose up -d --build
 
-CHANGELOG SINCE b35
+Installed with install.sh? Run the installer again.
 
-b49
-- Update the sidecar for player covers. Open a downloaded title with your
-  phone connected to fetch its cover. The watch keeps up to three covers
-  offline and clears them if space runs low. Custom proxy headers disable
-  cover requests.
-- Phone setup opens your library after settings arrive.
-- Less work at each track change on long books.
+EARLIER CHANGES SINCE b35
 
 b48
-- Fixed: a book split into many files downloaded but opened to a blank
-  player. Reported by @vacy.
-- Fixed: a long book could fail with "Media Error Occurred" when playback
-  started. Found and fixed by @koto60.
-- Fixed: Back on the library Loading screen no longer opens the library
-  picker a moment later. Fixed by @koto60.
-- Sidecar: DEBUG_CAPTURE_DIR keeps a copy of everything sent to the watch,
-  for troubleshooting. Added by @vacy.
+- Fixed a blank player on books split into many files. Reported by @vacy.
+- Fixed "Media Error Occurred" when starting long books. Thanks @koto60.
+- Back now cancels the library picker while it loads. Thanks @koto60.
+- Sidecar admins can use DEBUG_CAPTURE_DIR to troubleshoot transfers.
+  Thanks @vacy.
 
 b47
-- See how much space a book needs and confirm to download what fits.
-- Sidecar: TRANSCODE_AAC_CODER=fast and TRANSCODE_AUDIO_SAMPLE_RATE=22050
-  encode faster on a slow host such as a Raspberry Pi. Thanks @koto60.
+- Check how much space a book needs and choose to download what fits.
+- For faster encoding on a Raspberry Pi, try TRANSCODE_AAC_CODER=fast and
+  TRANSCODE_AUDIO_SAMPLE_RATE=22050. Thanks @koto60.
 
 b46
-- When the watch says its storage is full, the Last sync error under
-  Downloaded now also shows the music cache size and limit the watch reports.
-  Include it when reporting the problem.
+- When storage is full, Last sync under Downloaded shows music cache usage
+  and capacity. Include both when reporting a problem.
 
 b45
-- The progress bar moves while deleting a book.
-- Sidecar: audio quality can be set, for example 192 kbps stereo for
-  full-cast productions. Add TRANSCODE_AUDIO_BITRATE_KBPS and
-  TRANSCODE_AUDIO_CHANNELS to the sidecar's .env file. Added by @psasnal.
-- Sidecar: books on rclone and other FUSE mounts no longer fail to download.
-  Found and fixed by @MavericSB.
+- A progress bar shows how much of a book has been deleted.
+- Set TRANSCODE_AUDIO_BITRATE_KBPS and TRANSCODE_AUDIO_CHANNELS in the
+  sidecar's .env file to change audio quality. Thanks @psasnal.
+- Fixed downloads from rclone and other FUSE mounts. Thanks @MavericSB.
 
 b44
-- New Last sync row under Downloaded shows what the latest sync did: start,
-  end or Did not finish, parts, retries and the last error code. Include it
-  when reporting a sync problem.
-- Sidecar: a network blip while renewing your session is no longer reported
-  as an expired session.
+- Last sync under Downloaded shows timing, parts, retries and the last
+  error code. Include these details when reporting a problem.
+- Fixed a network interruption being reported as an expired session.
 
 b43
 - Sync now resumes a failed download from the same part.
 
 b42
-- Automatic podcast downloads, off by default: keep 1-5 unfinished episodes
-  per show, for up to 10 shows. Choose a podcast library, Shows, a show.
-  Automatic sync needs the watch on charge; Sync now works without.
-- Sleep timer, 5 to 120 minutes, from a book's menu or phone settings.
-- Fixed: Audiobookshelf API keys entered in Garmin Connect settings now work,
-  including for SSO accounts.
+- Automatic podcast downloads can keep 1 to 5 unfinished episodes per show
+  for up to 10 shows. Choose a podcast library, then Shows, then a show.
+- Set a sleep timer from a book's menu or phone settings.
+- Fixed phone setup with Audiobookshelf API keys, including SSO accounts.
 
 b41
-- Fixed: "Media Error Occurred" when opening the app on fenix 8 47 mm AMOLED,
-  introduced in b40.
+- Fixed the b40 startup error on fenix 8 47 mm AMOLED.
 
 b40
-- All 93 audio-capable Garmin watches supported, including the fenix 9 family.
-- "Made in Australia" row at the foot of the Downloaded menu.
+- Added support for the fenix 9 family and other music-capable watches.
+- Added "Made in Australia" to the Downloaded menu.
 
 b39
-- First run offers setup from your phone before the on-watch keyboard.
-  Connect IQ Store installs only.
+- Store installs offer phone setup on first use.
 
 b37, b38
-- Playback speed per book, 1.0x to 2.0x. Change it after downloading; the
-  previous speed is kept when there is room.
+- Choose a playback speed per book from 1.0x to 2.0x. The watch keeps
+  the previous speed when space allows.
 
 b36
-- Podcasts: shows browse like authors and episodes like books, with progress
-  per episode. Episodes must be downloaded in Audiobookshelf.
-- Optional proxy header locks the sidecar to your watch. Set it under
-  Downloaded, Proxy header, or in Garmin Connect.
-- Fixed: books with several hundred parts hung or failed to play. Found and
-  fixed by @Ayfteyd7Od and @idanbauer.
-- Fixed: login crashed on vivoactive 4 / 4s and Venu / Venu D. They now get
-  an on-watch character wheel.
-- Fixed: listening on the watch could overwrite a newer position from
-  another device.
+- Browse podcast shows and sync progress per episode.
+- Set an optional proxy header under Downloaded, then Proxy header.
+- Fixed playback of books with hundreds of parts. Thanks @Ayfteyd7Od
+  and @idanbauer.
+- Fixed login on vivoactive 4 / 4s and Venu / Venu D with an on-watch
+  character wheel.
+- Fixed an issue that could overwrite a newer position from another device.
 
-With thanks to @alt-13, @idanbauer, @Ayfteyd7Od, @treyg, @pbzdyl, @MavericSB,
-@psasnal, @koto60 and @vacy for their fixes, features and reports.
+Thanks also to @alt-13, @treyg and @pbzdyl for their contributions.
 ```
