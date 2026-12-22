@@ -18,6 +18,18 @@ using Toybox.Application;
 // module, and per-chunk refIds live in one small per-book value.
 // ---------------------------------------------------------------------------
 module Store {
+    // Durable state always takes priority over optional artwork. The SDK
+    // reports heap space, not remaining object-store capacity. On a full
+    // store, reclaim the covers and retry once. Propagate all other failures.
+    function put(key, value) {
+        try {
+            Application.Storage.setValue(key, value);
+        } catch (e instanceof Toybox.Lang.StorageFullException) {
+            if (!BookStore.clearArt()) { throw e; }
+            Application.Storage.setValue(key, value);
+        }
+    }
+
     // Queued download jobs live in JobStore (one job per key + a small
     // index) - O(files) inos/durs arrays per job must not share one value.
     // ALWAYS read queue state fresh per event, never held across events: a
@@ -118,5 +130,6 @@ module Versions {
     // b47 asks before downloading a book that won't fit in the music cache; no stored shape changes.
     // b48 builds a many-file book's playlist in one pass and reads playback
     // progress facts from that playlist; no stored shape changes.
-    const tag = "b48";
+    // b49 restores foreground player art with the original per-book key.
+    const tag = "b49";
 }

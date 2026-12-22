@@ -21,8 +21,9 @@
 //                                    when the book has > MAX_FILES audio files)
 //   GET /podcasts/candidates?show&limit&order&token -> bounded latest unfinished episodes
 //   GET /transcode?item&file&fmt&start&end&speed&token -> a small audio chunk
-//   GET /cover?item&token[&w]    -> the book's cover, hard-resized by us to a
-//                                   small JPEG (the watch decodes it in 512KB)
+//   POST /cover-ticket {item,token} -> {ticket} for one prepared 80px JPEG
+//   GET /cover?ticket             -> the JPEG, no account credentials
+//   GET /cover?item&token[&w]     -> legacy clients only
 //   GET  /progress?item&token -> {currentTime,duration,lastUpdate,isFinished}
 //                                (seconds) or {} - saved position for resume
 //   POST /progress?token  {itemId,currentTime,duration,lastUpdateSec,isFinished}
@@ -527,52 +528,91 @@ async function transcode(req, res, u) {
   });
 }
 
-// GET /cover?item&token[&w] -> the book's cover, HARD-resized by us to `w` px.
-//
-// This must not trust ABS's ?width= param or the watch to scale. The watch
-// fetches this with Communications.makeImageRequest, and image scaling
-// (:maxWidth/:maxHeight) is applied by Garmin Connect Mobile - the PHONE. When
-// the watch downloads over WiFi/LTE with no phone in the path (e.g. a tactix on
-// wifi), nothing downscales: the watch decodes whatever bytes we send straight
-// into its 512KB audioContentProvider heap. A full-res cover (a megapixel JPEG,
-// hundreds of KB) OOMs it, and the sync aborts as the opaque "Media Error
-// Occurred" - the crash reported when selecting ANY book to download. So we
-// re-encode to a small JPEG here with ffmpeg (already a dependency); the watch
-// then only ever decodes a few-KB image, phone or no phone. Auth is ?token=
-// because makeImageRequest can't send headers.
+// Garmin's image service gets only a temporary handle to one resized JPEG.
+// Prepare it under the caller's ABS permissions BEFORE issuing the handle.
+// Allow image-service retries, but never retain the token or original cover.
+const coverTickets = new Map();
+const COVER_TTL = boundedIntEnv('COVER_TICKET_TTL_MS', 60000, 1000, 60000);
+const COVER_PX = 80;
+
+function rememberCover(item, jpeg) {
+  if (coverTickets.size >= 128) {
+    const oldest = coverTickets.keys().next().value;
+    clearTimeout(coverTickets.get(oldest).timer);
+    coverTickets.delete(oldest);
+  }
+  const ticket = randomUUID();
+  const timer = setTimeout(() => coverTickets.delete(ticket), COVER_TTL).unref();
+  coverTickets.set(ticket, { jpeg, item, timer, expires: Date.now() + COVER_TTL });
+  return ticket;
+}
+
+function coverTicket(req, res) {
+  readJson(req, async (body) => {
+    const { item, token } = body || {};
+    if (typeof item !== 'string' || !validId(item)) { fail(res, 400, 'bad item'); return; }
+    const error = (code, msg) => fail(res, code, msg);
+    const access = await accessOrReply(token, error);
+    if (!access) { return; }
+    resizeCover(item, access, COVER_PX, error, (jpeg) => {
+      if (res.destroyed) { return; }
+      const ticket = rememberCover(item, jpeg);
+      res.writeHead(200, jsonHead).end(JSON.stringify({ ticket }));
+    });
+  });
+}
+
+function sendCover(res, item, w, jpeg) {
+  capture(`cover_${item}_${w}.jpg`, jpeg);
+  res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': jpeg.length, 'Cache-Control': 'no-store' });
+  res.end(jpeg);
+}
+
 async function cover(req, res, u) {
-  const item = u.searchParams.get('item'), token = u.searchParams.get('token');
-  let w = Number(u.searchParams.get('w') || '96');
-  if (!item || !token || !validId(item)) { res.writeHead(400).end('bad params'); return; }
+  const params = u.searchParams;
+  if (params.has('ticket')) {
+    if ([...params].length !== 1) { replyText(res)(400, 'bad params'); return; }
+    const entry = coverTickets.get(params.get('ticket'));
+    if (!entry || Date.now() >= entry.expires) { replyText(res)(404, 'cover unavailable'); return; }
+    sendCover(res, entry.item, COVER_PX, entry.jpeg);
+    return;
+  }
+  // Preserve the old endpoint for installed clients. New watches never
+  // fall back to this path, even if the sidecar lacks /cover-ticket.
+  const item = params.get('item'), token = params.get('token');
+  let w = Number(params.get('w') || '96');
+  if (!validId(item) || !token) { res.writeHead(400).end('bad params'); return; }
   if (!Number.isFinite(w) || w < 16) { w = 96; }
-  if (w > 256) { w = 256; }   // hard cap - never hand the watch a big image to decode
+  w = Math.min(256, Math.floor(w));
   const access = await accessOrReply(token, replyText(res));
-  if (!access) { return; }
+  if (access) { resizeCover(item, access, w, replyText(res), (jpeg) => sendCover(res, item, w, jpeg)); }
+}
+
+async function resizeCover(item, access, w, error, success) {
   try {
-    const r = await fetch(`${ABS}/api/items/${encodeURIComponent(splitId(item).item)}/cover?format=jpeg`, { headers: bearer(access) });
-    if (!r.ok) { res.writeHead(r.status === 404 ? 404 : 502).end('ABS ' + r.status); return; }
+    const r = await absFetch(`/api/items/${encodeURIComponent(splitId(item).item)}/cover?format=jpeg`, { headers: bearer(access) });
+    if (!r.ok) {
+      error([401, 403, 404].includes(r.status) ? r.status : 502, 'ABS ' + r.status);
+      return;
+    }
     const src = Buffer.from(await r.arrayBuffer());
-    // Downscale to w px wide (aspect preserved), re-encode as a small JPEG.
-    // -2 keeps the height even; q:v 6 is a good quality/size tradeoff (~a few KB).
+    // Fit inside the requested box without cropping or stretching.
     const ff = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0',
-      '-vf', `scale=${w}:-2:flags=bilinear`, '-frames:v', '1', '-f', 'mjpeg', '-q:v', '6', 'pipe:1'],
+      '-vf', `scale=${w}:${w}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=bilinear`, '-frames:v', '1', '-f', 'mjpeg', '-q:v', '6', 'pipe:1'],
       { stdio: ['pipe', 'pipe', 'inherit'] });
     const parts = [];
     let done = false;
     ff.stdout.on('data', (c) => parts.push(c));
-    ff.on('error', () => { if (!done) { done = true; if (!res.headersSent) { res.writeHead(502).end('resize error'); } } });
+    ff.on('error', () => { if (!done) { done = true; error(502, 'resize error'); } });
     ff.on('close', (code) => {
       if (done) { return; }
       done = true;
-      if (code !== 0 || parts.length === 0) { if (!res.headersSent) { res.writeHead(502).end('resize failed'); } return; }
-      const out = Buffer.concat(parts);
-      capture(`cover_${item}_${w}.jpg`, out);
-      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': out.length, 'Cache-Control': 'no-store' });
-      res.end(out);
+      if (code !== 0 || parts.length === 0) { error(502, 'resize failed'); return; }
+      success(Buffer.concat(parts));
     });
     ff.stdin.on('error', () => {});   // ignore EPIPE if ffmpeg bails early
     ff.stdin.end(src);
-  } catch (e) { res.writeHead(502).end('ABS unreachable'); }
+  } catch (e) { error(502, 'ABS unreachable'); }
 }
 
 const bookOf = (it) => ({
@@ -1032,6 +1072,7 @@ const server = http.createServer((req, res) => {
   if (p === '/files'       && g) { files(req, res, u); return; }
   if (p === '/podcasts/candidates' && g) { podcastCandidates(req, res, u); return; }
   if (p === '/transcode'   && g) { transcode(req, res, u); return; }
+  if (p === '/cover-ticket' && req.method === 'POST') { coverTicket(req, res); return; }
   if (p === '/cover'       && g) { cover(req, res, u); return; }
   if (p === '/progress'    && g) { progressRead(req, res, u); return; }
   if (p === '/progress'    && req.method === 'POST') { progress(req, res, u); return; }

@@ -18,8 +18,8 @@ long book can be too much information for the watch to handle in one answer
 The **sidecar** is a small helper program that fixes this by sitting in between
 your watch and Audiobookshelf:
 
-- when your watch asks for a book, the sidecar slices it into small ~30-minute
-  pieces on the fly (about 14 MB each — easy for the watch), instead of handing
+- when your watch asks for a book, the sidecar slices it into pieces of up to three
+  minutes of source audio (about 2 MB each at the default speed and bitrate), instead of handing
   over the whole gigabyte at once;
 - when your watch asks "what's in my library", the sidecar sends a short summary
   instead of everything Audiobookshelf knows about every book.
@@ -590,20 +590,29 @@ Once you see `ok`, type `https://watchshelf.yourdomain.com` into your watch app'
 
 ## Step 3 — log into the watch
 
-**Faster, if you installed from the Connect IQ Store:** on your phone, open
-**Garmin Connect → WatchShelf → Settings**, and fill in the WatchShelf URL from
-Step 2 plus an Audiobookshelf **API key** (Audiobookshelf → Settings → Users →
-your user → API keys). The watch then needs no typing at all. A sideloaded app
-has no phone settings — use the on-watch route below.
+Open **WatchShelf** under **Music → Music Providers** on the watch and
+choose **Browse library**. If your proxy requires a secret header, set it
+before signing in as described in the next section.
 
-1. Open **WatchShelf** on the watch (under Music / audio providers).
-2. Tap **Log in**.
-3. Enter the **web address you just set up in Step 2** — not your Audiobookshelf
-   address. For example `https://watchshelf.yourdomain.com`.
-4. Enter your normal Audiobookshelf username and password.
+### Connect IQ Store installs
 
-That's it — **Browse library** should now show your books, with options to browse
-by all books, author, series, or collection.
+1. Choose **Use phone (faster)** on the watch.
+2. Open the **Connect IQ Store** app on your phone. Select **Device**, choose
+   the correct watch, then open **My Music → WatchShelf → Settings**.
+   [Garmin’s app settings guide](https://support.garmin.com/nl-NL/?faq=TMj0wxIdjh382mBFh5rG46)
+   shows how to switch devices.
+3. In **WatchShelf URL**, enter the HTTPS sidecar address from Step 2, such as
+   `https://watchshelf.yourdomain.com`. Leave off `/health`.
+4. In **Audiobookshelf API key**, paste the key for an ABS user with download
+   permission. Choose **Save**. Keep the phone connected while the settings
+   sync. WatchShelf opens your libraries once both values arrive. If you left
+   the setup screen, open **Browse library** again.
+
+### On-watch login, including sideloaded installs
+
+Choose **Type on watch**. Enter the same HTTPS sidecar address, then your
+Audiobookshelf username and password. Sideloaded installs have no phone
+settings. Once signed in, select a library, a book and a playback speed.
 
 ## Optional — lock the sidecar to your watch with a secret header
 
@@ -636,7 +645,7 @@ To turn it off again, open it and leave the **name** empty — that clears the
 secret too.
 
 > If you installed from the Connect IQ Store you can set the same two values from
-> Garmin Connect on your phone instead. A sideloaded app has no phone settings,
+> WatchShelf settings in the Connect IQ Store app instead. A sideloaded app has no phone settings,
 > so use the watch.
 
 Set this **before** you log in. Once your proxy requires the header, login itself

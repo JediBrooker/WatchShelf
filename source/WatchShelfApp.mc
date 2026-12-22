@@ -23,11 +23,11 @@ class WatchShelfApp extends Application.AudioContentProviderApp {
             var proxyValue = Application.Storage.getValue(Store.PROXY_VALUE);
             Application.Storage.clearValues();
             Media.resetContentCache();
-            if (server != null) { Application.Storage.setValue(Store.SERVER, server); }
-            if (token != null) { Application.Storage.setValue(Store.TOKEN, token); }
-            if (proxyName != null) { Application.Storage.setValue(Store.PROXY_NAME, proxyName); }
-            if (proxyValue != null) { Application.Storage.setValue(Store.PROXY_VALUE, proxyValue); }
-            Application.Storage.setValue(Store.APP_VERSION, Versions.current);
+            if (server != null) { Store.put(Store.SERVER, server); }
+            if (token != null) { Store.put(Store.TOKEN, token); }
+            if (proxyName != null) { Store.put(Store.PROXY_NAME, proxyName); }
+            if (proxyValue != null) { Store.put(Store.PROXY_VALUE, proxyValue); }
+            Store.put(Store.APP_VERSION, Versions.current);
         }
         // NOTE: MonkeyMusic hardcoded a fake auth token here. WatchShelf does NOT:
         // auth is the user's ABS API key read from Application.Properties.

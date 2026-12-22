@@ -23,15 +23,15 @@ module PodcastSchedule {
         var s = state();
         s["attempt"] = now;
         s["next"] = now + RETRY;
-        Application.Storage.setValue(KEY, s);
+        Store.put(KEY, s);
     }
     function cursor(value) {
         var s = state(); s["cursor"] = value;
-        Application.Storage.setValue(KEY, s);
+        Store.put(KEY, s);
     }
     function success(now) {
         var s = state(); s["success"] = now; s["next"] = now + SUCCESS;
-        Application.Storage.setValue(KEY, s);
+        Store.put(KEY, s);
     }
     function powered() {
         // SDK 9.2 api.mir System.Stats.charging: true while on the cradle or
@@ -76,7 +76,7 @@ module PodcastRetention {
         if (!eligible(itemId, showId, generation, ack)) { return false; }
         var p = pending();
         if ((p != null) && !p["item"].equals(itemId)) { return false; }
-        Application.Storage.setValue(KEY, { "item" => itemId, "show" => showId,
+        Store.put(KEY, { "item" => itemId, "show" => showId,
             "generation" => generation, "ack" => ack });
         // No asynchronous boundary between the final recheck and deletion.
         if (!eligible(itemId, showId, generation, ack)) { return false; }
@@ -202,7 +202,7 @@ class PodcastSync {
         if (!accept(ctx)) { return; }
         if (!PodcastSettings.matches(mSettings["id"], mSettings["generation"])) { finish(false); return; }
         if (code == 404) {
-            Application.Storage.setValue("podcastStatus", "Update sidecar");
+            Store.put("podcastStatus", "Update sidecar");
             finish(false); return;
         }
         if ((code != 200) || !validCandidates(data, mSettings)) {
@@ -252,7 +252,7 @@ class PodcastSync {
             if (!eligible(row["id"])) { continue; }
             if (!Downloads.automaticIndexFits(row["id"])) {
                 mFailed = true;
-                Application.Storage.setValue("podcastStatus", "Downloads full");
+                Store.put("podcastStatus", "Downloads full");
                 continue;
             }
             var ctx = context(); ctx["item"] = row["id"];
@@ -270,7 +270,7 @@ class PodcastSync {
         if (code != 200) { mFailed = true; nextEpisode(); return; }
         if (!Downloads.automaticIndexFits(ctx["item"])) {
             mFailed = true;
-            Application.Storage.setValue("podcastStatus", "Downloads full");
+            Store.put("podcastStatus", "Downloads full");
             nextEpisode(); return;
         }
         // The claim is durable BEFORE a job can become visible. Interrupted

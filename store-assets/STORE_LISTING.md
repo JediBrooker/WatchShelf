@@ -1,7 +1,7 @@
-# Connect IQ store listing — b48 (prepared, not yet published)
+# Connect IQ store listing — b49 (prepared, not yet published)
 
 Physical Venu 4 charging and unattended Wi-Fi behavior still need validation.
-Upload the matching b48 package before copying these blocks into the store
+Upload the matching b49 package before copying these blocks into the store
 fields. Updating this file or the store text does not update the installed
 binary. Confirm the accepted package and the on-watch build tag match the notes.
 
@@ -59,7 +59,10 @@ WHAT YOU CAN DO
   - Chapter skip, 30-second jumps, and whole-book progress on the player
   - Optional sleep timer, from 5 minutes to 2 hours; stops after the current part
   - Two-way progress sync: finish a chapter on the watch, carry on in the car
-  - Log in on the watch; only a token is stored, never your password
+  - Save the sidecar URL and ABS API key in Connect IQ Store under Device,
+    My Music, WatchShelf, Settings. You can also log in on the watch.
+  - Up to three player covers cached for offline use. Fetching covers needs
+    an updated sidecar and a connected phone with no custom proxy header.
   - Optional shared-secret header so a reverse proxy can lock the sidecar to
     your watch alone
 
@@ -77,24 +80,22 @@ Open source, MIT licensed: github.com/JediBrooker/WatchShelf
 
 ---
 
-## What's New — b48
+## What's New — b49
 
 > A changelog, newest build first, covering **everything since b35**, the
 > previous public build. Most users jump the whole span at once, so every build
 > is listed rather than only the latest. Add each new build at the top.
 >
-> The sidecar update is first on purpose: anyone updating the app without
-> updating the sidecar loses all downloads. The default `docker-compose.yml`
+> The sidecar update comes first for users upgrading from b35. The default `docker-compose.yml`
 > builds from source, so `docker compose pull` alone does not update it; each
 > install method gets its own command.
 
 ```
-WATCHSHELF b48
+WATCHSHELF b49
 
 UPDATE YOUR SIDECAR FIRST
 
-This release needs a newer WatchShelf sidecar. Update it before the watch app,
-or downloads will fail. In your sidecar folder:
+Upgrading from b35? Update the sidecar before the watch app so downloads work.
 
   Prebuilt image (docker-compose.ghcr.yml):
     docker compose -f docker-compose.ghcr.yml pull
@@ -106,9 +107,15 @@ or downloads will fail. In your sidecar folder:
 
   Installed with install.sh: run the installer again.
 
-Image: ghcr.io/jedibrooker/watchshelf:latest (amd64 and arm64).
-
 CHANGELOG SINCE b35
+
+b49
+- Update the sidecar for player covers. Open a downloaded title with your
+  phone connected to fetch its cover. The watch keeps up to three covers
+  offline and clears them if space runs low. Custom proxy headers disable
+  cover requests.
+- Phone setup opens your library after settings arrive.
+- Less work at each track change on long books.
 
 b48
 - Fixed: a book split into many files downloaded but opened to a blank
@@ -121,9 +128,7 @@ b48
   for troubleshooting. Added by @vacy.
 
 b47
-- Before downloading a book too big for the music space your watch gives
-  WatchShelf, it shows the size needed and the space left. Confirm
-  downloads what fits.
+- See how much space a book needs and confirm to download what fits.
 - Sidecar: TRANSCODE_AAC_CODER=fast and TRANSCODE_AUDIO_SAMPLE_RATE=22050
   encode faster on a slow host such as a Raspberry Pi. Thanks @koto60.
 
@@ -133,7 +138,7 @@ b46
   Include it when reporting the problem.
 
 b45
-- Deleting a long book no longer sits at 0%. The progress bar moves as it goes.
+- The progress bar moves while deleting a book.
 - Sidecar: audio quality can be set, for example 192 kbps stereo for
   full-cast productions. Add TRANSCODE_AUDIO_BITRATE_KBPS and
   TRANSCODE_AUDIO_CHANNELS to the sidecar's .env file. Added by @psasnal.
@@ -148,8 +153,7 @@ b44
   as an expired session.
 
 b43
-- A failed part no longer cancels a download. WatchShelf retries it, then
-  Sync now continues from the same part without selecting the book again.
+- Sync now resumes a failed download from the same part.
 
 b42
 - Automatic podcast downloads, off by default: keep 1-5 unfinished episodes

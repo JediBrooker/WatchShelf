@@ -11,26 +11,6 @@ using Toybox.WatchUi;
 // OOM post-mortem that forced this). Everything goes through the sidecar
 // because most books here are single 200MB-1GB files the watch cannot
 // download whole.
-class BookFilesListener {
-    private var mOwner;
-    private var mItemId;
-    private var mSpeed;
-
-    function initialize(owner, itemId, speed) {
-        mOwner = owner;
-        mItemId = itemId;
-        mSpeed = speed;
-    }
-
-    function onResponse(code, data) {
-        // Carry the selected id with this specific request. A second rapid tap
-        // can start another /files request before this one returns; using one
-        // mutable delegate field would then queue the first book's file list
-        // under the second book's id and make every transcode fail.
-        mOwner.onFiles(mItemId, mSpeed, code, data);
-    }
-}
-
 class BookSpeedMenu extends WatchUi.Menu2 {
     function initialize(title) {
         Menu2.initialize({ :title => title });
@@ -43,19 +23,18 @@ class BookSpeedMenu extends WatchUi.Menu2 {
 }
 
 class BookSpeedMenuDelegate extends WatchUi.Menu2InputDelegate {
-    private var mOwner;
-    private var mItemId;
+    private var mDownload;
 
-    function initialize(owner, itemId) {
+    function initialize(itemId) {
         Menu2InputDelegate.initialize();
-        mOwner = owner;
-        mItemId = itemId;
+        mDownload = new BookDownload(itemId);
+        mDownload.prefetchArt();
     }
 
     function onSelect(item) {
         var speed = item.getId().toNumber();
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
-        mOwner.downloadAtSpeed(mItemId, PlaybackSpeed.normalize(speed));
+        mDownload.start(PlaybackSpeed.normalize(speed));
     }
 
     function onBack() {
@@ -70,16 +49,12 @@ class BookSpeedMenuDelegate extends WatchUi.Menu2InputDelegate {
 // ErrorView that queueFiles pushed from inside it instead.
 class NoRoomConfirmDelegate extends WatchUi.ConfirmationDelegate {
     private var mOwner;
-    private var mItemId;
-    private var mSpeed;
     private var mData;
     private var mTimer;
 
-    function initialize(owner, itemId, speed, data) {
+    function initialize(owner, data) {
         ConfirmationDelegate.initialize();
         mOwner = owner;
-        mItemId = itemId;
-        mSpeed = speed;
         mData = data;
     }
 
@@ -94,14 +69,13 @@ class NoRoomConfirmDelegate extends WatchUi.ConfirmationDelegate {
     }
 
     function queueNow() {
-        mOwner.queueFiles(mItemId, mSpeed, mData);
+        mOwner.queueFiles(mData);
         mData = null;
         mTimer = null;
     }
 }
 
 class BookMenuDelegate extends WatchUi.Menu2InputDelegate {
-
     function initialize() {
         Menu2InputDelegate.initialize();
     }
@@ -109,45 +83,7 @@ class BookMenuDelegate extends WatchUi.Menu2InputDelegate {
     function onSelect(item) {
         var itemId = item.getId();
         WatchUi.pushView(new BookSpeedMenu(WatchUi.loadResource(Rez.Strings.chooseSpeed)),
-            new BookSpeedMenuDelegate(self, itemId), WatchUi.SLIDE_LEFT);
-    }
-
-    function downloadAtSpeed(itemId, speed) {
-        PodcastSettings.adopt(itemId);
-        var listener = new BookFilesListener(self, itemId, speed);
-        AbsApi.getFiles(itemId, listener.method(:onResponse));
-    }
-
-    function onFiles(itemId, speed, code, data) {
-        // Session expired -> re-login instead of a dead-end error.
-        if (code == 401) { Login.reauth(); return; }
-        if (code != 200 || data == null) {
-            WatchUi.pushView(new ErrorView(Errors.message(Rez.Strings.errDetail, code)),
-                new ErrorViewDelegate(), WatchUi.SLIDE_LEFT);
-            return;
-        }
-
-        // Issue #101: ask first when the book won't fit in the music budget
-        // the firmware gives this app (see StorageCheck).
-        var room = StorageCheck.shortfall(itemId, speed, data);
-        if (room != null) {
-            WatchUi.pushView(
-                new WatchUi.Confirmation(Lang.format(WatchUi.loadResource(Rez.Strings.confirmNoRoom), room)),
-                new NoRoomConfirmDelegate(self, itemId, speed, data), WatchUi.SLIDE_LEFT);
-            return;
-        }
-        queueFiles(itemId, speed, data);
-    }
-
-    function queueFiles(itemId, speed, data) {
-        var error = Downloads.queue(itemId, speed, data, false);
-        if (error != null) {
-            WatchUi.pushView(new ErrorView(WatchUi.loadResource(error)),
-                new ErrorViewDelegate(), WatchUi.SLIDE_LEFT);
-            return;
-        }
-        Notify.flash(Rez.Strings.queued);
-        Communications.startSync();
+            new BookSpeedMenuDelegate(itemId), WatchUi.SLIDE_LEFT);
     }
 
     // Keep these delegates for existing callers/tests; both manual and
@@ -159,5 +95,59 @@ class BookMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     function onBack() {
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
+    }
+}
+
+// Keep the selected item, staged image and /files response together. Another
+// tap can start its own request before this one (or a confirmation) finishes.
+class BookDownload {
+    private var mItemId;
+    private var mSpeed;
+    private var mCover;
+
+    function initialize(itemId) { mItemId = itemId; }
+
+    function prefetchArt() {
+        mCover = new BookCover(mItemId);
+        mCover.begin();
+    }
+
+    function start(speed) {
+        mSpeed = speed;
+        PodcastSettings.adopt(mItemId);
+        AbsApi.getFiles(mItemId, method(:onFiles));
+    }
+
+    function onFiles(code, data) {
+        // Session expired -> re-login instead of a dead-end error.
+        if (code == 401) { Login.reauth(); return; }
+        if (code != 200 || data == null) {
+            WatchUi.pushView(new ErrorView(Errors.message(Rez.Strings.errDetail, code)),
+                new ErrorViewDelegate(), WatchUi.SLIDE_LEFT);
+            return;
+        }
+
+        // Issue #101: ask first when the book won't fit in the music budget
+        // the firmware gives this app (see StorageCheck).
+        var room = StorageCheck.shortfall(mItemId, mSpeed, data);
+        if (room != null) {
+            WatchUi.pushView(
+                new WatchUi.Confirmation(Lang.format(WatchUi.loadResource(Rez.Strings.confirmNoRoom), room)),
+                new NoRoomConfirmDelegate(self, data), WatchUi.SLIDE_LEFT);
+            return;
+        }
+        queueFiles(data);
+    }
+
+    function queueFiles(data) {
+        var error = Downloads.queue(mItemId, mSpeed, data, false);
+        if (error != null) {
+            WatchUi.pushView(new ErrorView(WatchUi.loadResource(error)),
+                new ErrorViewDelegate(), WatchUi.SLIDE_LEFT);
+            return;
+        }
+        if (mCover != null) { mCover.saveIfOwned(); }
+        Notify.flash(Rez.Strings.queued);
+        Communications.startSync();
     }
 }

@@ -1,3 +1,4 @@
+using Toybox.Timer;
 using Toybox.WatchUi;
 
 // First-run choice: type the setup on the watch, or enter it on the phone.
@@ -19,7 +20,9 @@ using Toybox.WatchUi;
 // keeps the server URL, so it goes straight to the fields that are missing.
 module Setup {
     function start() {
-        WatchUi.pushView(new SetupMenu(), new SetupMenuDelegate(), WatchUi.SLIDE_LEFT);
+        // Replace the loading view. It already ran onShow and cannot start
+        // another fetch when the user backs out of setup.
+        WatchUi.switchToView(new SetupMenu(), new SetupMenuDelegate(), WatchUi.SLIDE_LEFT);
     }
 
     // True when the watch holds no configuration at all - neither an on-watch
@@ -35,7 +38,7 @@ class SetupMenu extends WatchUi.Menu2 {
         // Phone first: it is the one that costs nothing, and a user who can use
         // it should see it before committing to the wheel.
         addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.setupOnPhone),
-            null, "phone", null));
+            WatchUi.loadResource(Rez.Strings.setupStoreOnly), "phone", null));
         addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.setupOnWatch),
             null, "watch", null));
     }
@@ -49,8 +52,8 @@ class SetupMenuDelegate extends WatchUi.Menu2InputDelegate {
     function onSelect(item) {
         var id = item.getId();
         if ((id instanceof Toybox.Lang.String) && id.equals("phone")) {
-            WatchUi.pushView(new ErrorView(WatchUi.loadResource(Rez.Strings.setupPhoneHelp)),
-                new ErrorViewDelegate(), WatchUi.SLIDE_LEFT);
+            var help = new PhoneSetupMenu();
+            WatchUi.switchToView(help, new PhoneSetupDelegate(help), WatchUi.SLIDE_LEFT);
             return;
         }
         // switchToView, not push: the login flow replaces this screen so Back
@@ -60,5 +63,58 @@ class SetupMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     function onBack() {
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
+    }
+}
+
+// Each step is a scrollable row so short, round screens don't clip a block
+// of instructions. Poll only while visible. Settings can arrive one at a time.
+class PhoneSetupMenu extends WatchUi.Menu2 {
+    private var mTimer;
+
+    function initialize() {
+        Menu2.initialize({ :title => WatchUi.loadResource(Rez.Strings.setupPhoneTitle) });
+        addItem(new WatchUi.MenuItem("Connect IQ Store",
+            WatchUi.loadResource(Rez.Strings.setupMusic), "device", null));
+        addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.AppName),
+            WatchUi.loadResource(Rez.Strings.setupSettings), "settings", null));
+        addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.settingServerUrl),
+            WatchUi.loadResource(Rez.Strings.setupSidecar), "url", null));
+        addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.settingApiKey),
+            WatchUi.loadResource(Rez.Strings.setupSave), "key", null));
+    }
+
+    function onShow() {
+        if (mTimer != null) { return; }
+        mTimer = new Timer.Timer();
+        mTimer.start(method(:check), 1000, true);
+    }
+
+    function onHide() { stopChecking(); }
+
+    function stopChecking() {
+        if (mTimer != null) { mTimer.stop(); mTimer = null; }
+    }
+
+    function check() {
+        if ((mTimer == null) || !AbsApi.isConfigured()) { return; }
+        stopChecking();
+        openLibrary();
+    }
+
+    function openLibrary() {
+        WatchUi.switchToView(new LibraryView(), new LibraryViewDelegate(), WatchUi.SLIDE_LEFT);
+    }
+}
+
+class PhoneSetupDelegate extends WatchUi.Menu2InputDelegate {
+    private var mHelp;
+    function initialize(help) {
+        Menu2InputDelegate.initialize();
+        mHelp = help;
+    }
+    function onSelect(item) { mHelp.check(); }
+    function onBack() {
+        if (AbsApi.isConfigured()) { mHelp.check(); }
+        else { Setup.start(); }
     }
 }

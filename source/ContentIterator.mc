@@ -110,7 +110,14 @@ class ContentIterator extends Media.ContentIterator {
 
     // Playlist position of a refId, or -1.
     function indexOf(refId) {
-        for (var i = 0; i < mPlaylist.size(); ++i) {
+        // COMPLETE and START can straddle the native player's cursor move.
+        // Check the current and adjacent tracks first, even at playlist end.
+        // A stale callback or a skipped cache entry still needs the full scan.
+        var n = mPlaylist.size();
+        if (mIndex < n && mPlaylist[mIndex].equals(refId)) { return mIndex; }
+        if (mIndex > 0 && mPlaylist[mIndex - 1].equals(refId)) { return mIndex - 1; }
+        if (mIndex + 1 < n && mPlaylist[mIndex + 1].equals(refId)) { return mIndex + 1; }
+        for (var i = 0; i < n; ++i) {
             if (mPlaylist[i].equals(refId)) { return i; }
         }
         return -1;

@@ -10,13 +10,13 @@ using Toybox.System;
 //                                  "durs" => [num, ...], "first" => num }
 //   "trkc:" + itemId + ":" + p       => [ refId, ... ]  PRIMARY variant, page p
 //   "trkc:" + itemId + ":a:" + p     => [ refId, ... ]  ALTERNATE variant, page p
+//   "artIndex"                => up to three item ids, oldest first
 //   "arta:" + itemId          => BitmapResource (player album art, ~ART_PX px)
 //   "arti:" + itemId          => BitmapResource (menu icon, ~ICON_PX px)
 //
 // BitmapResource is a documented legal Storage value type (since CIQ 3.0.0).
-// Art sizes are chosen to stay well under the 32KB-per-value cap even at
-// 16bpp: 96px^2 * 2B ~= 18KB, 48px^2 * 2B ~= 4.6KB. Art is best-effort
-// everywhere - a missing/failed bitmap must never break sync or playback.
+// Even at 32bpp an 80px square fits the 32KB Storage value cap. The icon
+// keys are legacy and are still cleared on deletion.
 //
 // Chunks are stored as ARRAYS indexed LOCALLY from meta.first, in pages:
 //  - local position == global chunk index - first, so re-recording a chunk
@@ -36,7 +36,7 @@ module BookStore {
     // Cover art pixel sizes (requested from the sidecar AND given to
     // makeImageRequest as :maxWidth/:maxHeight). Sized for the 32KB Storage
     // value cap - see the header comment.
-    const ART_PX  = 96;
+    const ART_PX  = 80;
     const ICON_PX = 48;
 
     function key(itemId) {
@@ -122,7 +122,7 @@ module BookStore {
     function ensureMeta(itemId, title, author, durs, firstChunk, speed) {
         if (get(itemId) == null) {
             if (firstChunk == null) { firstChunk = 0; }
-            Application.Storage.setValue(key(itemId),
+            Store.put(key(itemId),
                 { "title" => title, "author" => author, "durs" => durs,
                   "first" => firstChunk, "speed" => PlaybackSpeed.normalize(speed) });
         }
@@ -152,15 +152,55 @@ module BookStore {
         return Application.Storage.getValue(iconKey(itemId));
     }
 
-    // Persist a downloaded cover bitmap. Storage.setValue throws if the value
-    // is too large or the object store is full - art is decoration, so any
-    // failure is swallowed and the book simply keeps the placeholder.
-    function saveArt(storageKey, bitmap) {
+    // A hard bound of three 32 KB values, even with a large podcast queue.
+    // Only the foreground saves art. Never use Store.put for optional data.
+    const ART_INDEX = "artIndex";
+    const ART_LIMIT = 3;
+
+    function saveArt(itemId, bitmap) {
         try {
-            Application.Storage.setValue(storageKey, bitmap);
+            var ids = Application.Storage.getValue(ART_INDEX);
+            if (ids == null) { ids = []; }
+            ids.remove(itemId);
+            if (ids.size() >= ART_LIMIT) {
+                Application.Storage.deleteValue(artKey(ids[0]));
+                ids.remove(ids[0]);
+            }
+            // Index first so an interrupted write cannot strand a bitmap.
+            ids.add(itemId);
+            Application.Storage.setValue(ART_INDEX, ids);
+            Application.Storage.setValue(artKey(itemId), bitmap);
+        } catch (e instanceof Toybox.Lang.StorageFullException) {
+            // Even an unsuccessful bitmap write can leave an index entry.
+            // Leave space for the next progress or download update.
+            clearArt();
         } catch (e) {
             System.println("art save failed: " + e.getErrorMessage());
         }
+    }
+
+    function dropArt(itemId) {
+        Application.Storage.deleteValue(artKey(itemId));
+        Application.Storage.deleteValue(iconKey(itemId));
+        var ids = Application.Storage.getValue(ART_INDEX);
+        if (ids != null && ids.remove(itemId)) {
+            if (ids.size() == 0) { Application.Storage.deleteValue(ART_INDEX); }
+            else {
+                try { Application.Storage.setValue(ART_INDEX, ids); }
+                catch (e instanceof Toybox.Lang.StorageFullException) { clearArt(); }
+            }
+        }
+    }
+
+    // No bitmap reads or new writes while reclaiming space.
+    function clearArt() {
+        var ids = Application.Storage.getValue(ART_INDEX);
+        if (ids == null) { return false; }
+        for (var i = 0; i < ids.size(); ++i) {
+            Application.Storage.deleteValue(artKey(ids[i]));
+        }
+        Application.Storage.deleteValue(ART_INDEX);
+        return true;
     }
 
     // Drop a book's art keys unless the book is actually downloaded (indexed).
@@ -176,8 +216,7 @@ module BookStore {
                 if (index[i].equals(itemId)) { return; }
             }
         }
-        Application.Storage.deleteValue(artKey(itemId));
-        Application.Storage.deleteValue(iconKey(itemId));
+        dropArt(itemId);
     }
 
     // Actual downloaded-chunk count for a book (0 if none). Pages are local to
@@ -238,7 +277,7 @@ module BookStore {
             while (arr.size() < idx) { arr.add(null); }
             arr.add(refId);
         }
-        Application.Storage.setValue(pageKey(itemId, p), arr);
+        Store.put(pageKey(itemId, p), arr);
     }
 
     // Delete a book: evict every recorded chunk from the media cache, then
@@ -252,8 +291,7 @@ module BookStore {
         dropSlot(itemId, SLOT_PRIMARY);
         dropSlot(itemId, SLOT_ALT);
         Application.Storage.deleteValue(key(itemId));
-        Application.Storage.deleteValue(artKey(itemId));
-        Application.Storage.deleteValue(iconKey(itemId));
+        dropArt(itemId);
     }
 
     // Evict one variant: its cached audio, then its pages. Pages are deleted in
@@ -294,7 +332,7 @@ module BookStore {
                     Application.Storage.deleteValue(pageKey);
                     last -= 1;
                 } else {
-                    Application.Storage.setValue(pageKey, arr.slice(0, arr.size() - take));
+                    Store.put(pageKey, arr.slice(0, arr.size() - take));
                 }
             }
         }
@@ -339,7 +377,7 @@ module BookStore {
         var meta = get(itemId);
         if (meta == null) { return; }
         meta["active"] = slot;
-        Application.Storage.setValue(key(itemId), meta);
+        Store.put(key(itemId), meta);
     }
 
     // Choose and clear the slot that a download at `speed` will fill, and make
@@ -370,7 +408,7 @@ module BookStore {
                 meta["first"] = firstChunk;
             }
             meta["active"] = target;
-            Application.Storage.setValue(key(itemId), meta);
+            Store.put(key(itemId), meta);
         }
         return target;
     }
@@ -384,7 +422,7 @@ module BookStore {
             if (index[i].equals(itemId)) { return; }
         }
         index.add(itemId);
-        Application.Storage.setValue(Store.BOOK_INDEX, index);
+        Store.put(Store.BOOK_INDEX, index);
     }
 
     function removeFromIndex(itemId) {
@@ -394,7 +432,7 @@ module BookStore {
         for (var i = 0; i < index.size(); ++i) {
             if (!index[i].equals(itemId)) { out.add(index[i]); }
         }
-        Application.Storage.setValue(Store.BOOK_INDEX, out);
+        Store.put(Store.BOOK_INDEX, out);
     }
 
     // Add every recorded refId of a book to `out` as { refId => true } - a
