@@ -253,8 +253,8 @@ module AbsApi {
             cb);
     }
     function saveLogin(server, token) {
-        Application.Storage.setValue(Store.SERVER, _noSlash(server));
-        Application.Storage.setValue(Store.TOKEN, token);
+        Store.put(Store.SERVER, _noSlash(server));
+        Store.put(Store.TOKEN, token);
     }
     function logout() {
         Application.Storage.deleteValue(Store.SERVER);

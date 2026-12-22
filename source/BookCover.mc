@@ -1,5 +1,6 @@
 using Toybox.Communications;
 using Toybox.System;
+using Toybox.Lang;
 
 // Foreground only. Start while choosing a speed, then retry missing art when
 // opening a downloaded title. Neither audio sync nor playback waits on this.
@@ -13,6 +14,10 @@ class BookCover {
     function initialize(id) { mItem = id; }
 
     function phoneConnected() { return System.getDeviceSettings().phoneConnected; }
+
+    function requestTicket(url, body, options, cb) {
+        Communications.makeWebRequest(url, body, options, cb);
+    }
 
     function send(url, params, options, cb) {
         Communications.makeImageRequest(url, params, options, cb);
@@ -28,8 +33,28 @@ class BookCover {
             if (System.getSystemStats().freeMemory < MIN_FREE_BYTES || BookStore.art(mItem) != null) { return; }
             mServer = AbsApi.sidecarBase();
             mToken = AbsApi.authToken();
+            // Only this direct JSON POST carries the credential. An older
+            // sidecar returns 404, which simply leaves the default artwork.
+            requestTicket(mServer + "/cover-ticket", { "item" => mItem, "token" => mToken },
+                AbsApi.postOptions(), method(:onTicket));
+        } catch (e) {
+            // Optional artwork must never interrupt the book menu.
+        }
+    }
+
+    function stillCurrent() {
+        return mServer.equals(AbsApi.serverUrl()) && mToken.equals(AbsApi.authToken()) &&
+            !AbsApi.hasProxyHeader() && !Downloads.containsId(Downloads.deleteIds(), mItem);
+    }
+
+    function onTicket(code, data) {
+        try {
+            if (code != 200 || !(data instanceof Lang.Dictionary) || !stillCurrent() || !phoneConnected()) { return; }
+            var ticket = data["ticket"];
+            if (!(ticket instanceof Lang.String) || ticket.length() != 36 || ticket.equals(mToken)) { return; }
+            if (System.getSystemStats().freeMemory < MIN_FREE_BYTES || BookStore.art(mItem) != null) { return; }
             var px = BookStore.ART_PX;
-            send(mServer + "/cover", { "item" => mItem, "w" => px.toString(), "token" => mToken },
+            send(mServer + "/cover", { "ticket" => ticket },
                 { :maxWidth => px, :maxHeight => px }, method(:onImage));
         } catch (e) {
             // A failed image request must never interrupt the book menu.
@@ -46,13 +71,12 @@ class BookCover {
     // keys for a cancelled picker, a deleted book or a previous login.
     function saveIfOwned() {
         if (mBitmap == null) { return; }
-        if (!mServer.equals(AbsApi.serverUrl()) || !mToken.equals(AbsApi.authToken()) ||
-            AbsApi.hasProxyHeader() || Downloads.containsId(Downloads.deleteIds(), mItem)) {
+        if (!stillCurrent()) {
             mBitmap = null;
             return;
         }
         if (Downloads.inBookIndex(mItem) || Downloads.containsId(JobStore.list(), mItem)) {
-            BookStore.saveArt(BookStore.artKey(mItem), mBitmap);
+            BookStore.saveArt(mItem, mBitmap);
             mBitmap = null;
         }
     }

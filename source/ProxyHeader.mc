@@ -48,8 +48,8 @@ module ProxyHeader {
             Application.Storage.deleteValue(Store.PROXY_VALUE);
             return;
         }
-        Application.Storage.setValue(Store.PROXY_NAME, name);
-        Application.Storage.setValue(Store.PROXY_VALUE, (value != null) ? value : "");
+        Store.put(Store.PROXY_NAME, name);
+        Store.put(Store.PROXY_VALUE, (value != null) ? value : "");
     }
 }
 

@@ -94,7 +94,7 @@ class WatchShelfSyncDelegate extends Communications.SyncDelegate {
     function createPodcastSync() { return new PodcastSync(); }
     function requestAudio(url, options, cb) { Communications.makeWebRequest(url, null, options, cb); }
     function clockSec() { return Progress.nowSec(); }
-    function writeLastSync(record) { Application.Storage.setValue(Store.LAST_SYNC, record); }
+    function writeLastSync(record) { Store.put(Store.LAST_SYNC, record); }
     function isSyncNeeded() {
         if ((deletes().size() != 0) || Progress.hasDirty()
             || (Application.Storage.getValue(Store.FORCE_SYNC) != null)) { return true; }
@@ -342,7 +342,7 @@ class WatchShelfSyncDelegate extends Communications.SyncDelegate {
             if (!fresh[i].equals(itemId)) { remaining.add(fresh[i]); }
         }
         if (remaining.size() > 0) {
-            Application.Storage.setValue(Store.DELETE_LIST, remaining);
+            Store.put(Store.DELETE_LIST, remaining);
         } else {
             Application.Storage.deleteValue(Store.DELETE_LIST);
         }
@@ -489,7 +489,7 @@ class WatchShelfSyncDelegate extends Communications.SyncDelegate {
             if (code == -1000) { detail += "\n" + Errors.cacheLineNow(); }
             if (keep) { detail += "\nSync now to resume"; }
             try {
-                Application.Storage.setValue(Store.LAST_SYNC_ERROR, detail);
+                Store.put(Store.LAST_SYNC_ERROR, detail);
             } catch (e) {
                 // If Storage itself is full, the native error still gets the
                 // concise message below; never let diagnostics strand sync mode.

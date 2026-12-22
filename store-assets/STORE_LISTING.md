@@ -61,8 +61,8 @@ WHAT YOU CAN DO
   - Two-way progress sync: finish a chapter on the watch, carry on in the car
   - Save the sidecar URL and ABS API key in Connect IQ Store under Device,
     My Music, WatchShelf, Settings. You can also log in on the watch.
-  - Player cover art cached for offline use. Fetching covers needs a connected
-    phone and is disabled when a custom proxy header is set.
+  - Up to three player covers cached for offline use. Fetching covers needs
+    an updated sidecar and a connected phone with no custom proxy header.
   - Optional shared-secret header so a reverse proxy can lock the sidecar to
     your watch alone
 
@@ -110,8 +110,9 @@ Upgrading from b35? Update the sidecar before the watch app so downloads work.
 CHANGELOG SINCE b35
 
 b49
-- Player covers are cached for offline listening. Open a downloaded title
-  with your phone connected to get its cover. Custom proxy headers disable
+- Update the sidecar for player covers. Open a downloaded title with your
+  phone connected to fetch its cover. The watch keeps up to three covers
+  offline and clears them if space runs low. Custom proxy headers disable
   cover requests.
 - Phone setup opens your library after settings arrive.
 - Less work at each track change on long books.

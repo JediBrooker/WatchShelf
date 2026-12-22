@@ -17,7 +17,7 @@ module Downloads {
             if (PodcastSettings.owner(itemIds[i]) != null) { PodcastSettings.suppress(itemIds[i]); }
             deleteList.add(itemIds[i]);
         }
-        Application.Storage.setValue(Store.DELETE_LIST, deleteList);
+        Store.put(Store.DELETE_LIST, deleteList);
         Communications.startSync();
         Notify.flash(Rez.Strings.deleting);
     }
@@ -216,7 +216,7 @@ module Downloads {
         var gen = JobStore.nextGeneration();
         if ((oldJob != null) && (oldJob["gen"] != null) && gen <= oldJob["gen"]) {
             gen = oldJob["gen"] + 1;
-            Application.Storage.setValue("jobGeneration", gen);
+            Store.put("jobGeneration", gen);
         }
 
         // All gates passed - NOW it is safe to destroy the drifted book's
@@ -259,7 +259,7 @@ module Downloads {
             for (var i = 0; i < doomed.size(); ++i) {
                 if (!doomed[i].equals(itemId)) { kept.add(doomed[i]); }
             }
-            Application.Storage.setValue(Store.DELETE_LIST, kept);
+            Store.put(Store.DELETE_LIST, kept);
         }
 
         // One small job per book. `base` is the first GLOBAL chunk still needed

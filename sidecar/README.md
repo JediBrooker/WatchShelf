@@ -17,9 +17,15 @@ internet:
   the watch's native player knows the exact duration and can show a position bar)
   out of any file using an HTTP Range request (it never downloads the whole
   gigabyte — a 3-min chunk is ~2 MB).
-- **`/cover`** — the sidecar fits the cover inside the requested square and
-  returns a JPEG for the native player. The watch requests it in the foreground
-  with a connected phone, skipping requests when a proxy header is configured.
+- **`POST /cover-ticket` and `GET /cover?ticket=…`** — b49 sends the item ID
+  and credential in a JSON POST. After ABS authorizes the cover, the sidecar
+  fits it into an 80×80 JPEG and returns a random ticket. Garmin's image
+  service can fetch only that JPEG for up to 60 seconds. Keep the ticket
+  private during that window. Up to 128 prepared covers live in memory, so
+  both requests must reach the same sidecar instance. Restarting invalidates
+  all tickets. The legacy cover route remains available for older clients.
+  The watch skips new artwork on older sidecars, without a connected phone
+  or when a custom proxy header is configured.
 - **`/progress`** — forwards the watch's position and final `isFinished` state as a
   real `PATCH` to ABS (Monkey C has no PATCH method).
 
@@ -136,8 +142,8 @@ PATH), then expose it the same way (step 3 above).
   and overwritten on re-fetch. What's copied is what the sidecar sent, so a
   transfer the watch abandons midway still leaves a complete file, never a
   partial one. The `/files` answer is copied as `files_<item>.json`
-  too — note it includes the requesting user's progress. The `/login` reply is
-  not copied: it carries the watch's session id. Capture mirrors every sidecar
+  too — note it includes the requesting user's progress. Capture excludes the
+  `/login` and `/cover-ticket` replies because they grant access. Capture mirrors every sidecar
   user's transfers, not only yours, so the directory grows with every download —
   turn it off when done. Unset = off.
 - **Logs** have one `transcode status=… ms=… queuedMs=… item=… file=… range=…

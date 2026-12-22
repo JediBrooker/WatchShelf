@@ -61,6 +61,10 @@ const startAbsMock = (audio, cover) => new Promise((resolve, reject) => {
       return;
     }
     if (req.method === 'GET' && req.url === '/api/items/book/cover?format=jpeg') {
+      if (![`Bearer ${jwt}`, 'Bearer good-key'].includes(req.headers.authorization)) {
+        res.writeHead(401).end();
+        return;
+      }
       res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': cover.length });
       res.end(cover);
       return;
@@ -148,6 +152,11 @@ const login = async (base) => ((await (await fetch(`${base}/login`, {
   body: JSON.stringify({ username: 'test', password: 'test' }),
 })).json())).user.token;
 
+const issueCoverTicket = (base, token, item = 'book') => fetch(`${base}/cover-ticket`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ item, token }),
+});
+
 test('DEBUG_CAPTURE_DIR copies chunks, the cover and the /files answer byte-for-byte, and nothing else', { skip: !hasFfmpeg }, async () => {
   const work = mkdtempSync(join(tmpdir(), 'watchshelf-capture-test-'));
   const captureDir = mkdtempSync(join(tmpdir(), 'watchshelf-capture-out-'));
@@ -201,6 +210,8 @@ test('DEBUG_CAPTURE_DIR copies chunks, the cover and the /files answer byte-for-
     for (const url of uncaptured) {
       assert.equal((await fetch(url)).status, 200, url);
     }
+    // Neither the ticket nor the JPEG should be captured before delivery.
+    assert.equal((await issueCoverTicket(base, sessionId)).status, 200);
     // An over-long id is rejected up front (logField's bound): it can't be
     // logged and would push a capture filename past the filesystem's name limit.
     assert.equal((await fetch(`${base}/files?item=${'a'.repeat(129)}&token=${sessionId}`)).status, 400);
@@ -302,4 +313,52 @@ test('DEBUG_CAPTURE_DIR unset: capture stays off, serving unchanged, nothing wri
   } finally {
     await cleanup();
   }
+});
+
+test('cover tickets serve only the prepared JPEG, expire, and never expose credentials', { skip: !hasFfmpeg }, async (t) => {
+  const work = mkdtempSync(join(tmpdir(), 'watchshelf-ticket-test-'));
+  const { audio, cover } = makeMedia(work);
+  const abs = await startAbsMock(audio, cover);
+  const { sidecar, base, sideTmp, finish } = await startSidecar({
+    absPort: abs.address().port, env: { COVER_TICKET_TTL_MS: '1000' },
+  });
+  t.after(async () => {
+    sidecar.kill('SIGTERM');
+    await new Promise((r) => abs.close(r));
+    rmSync(work, { recursive: true, force: true });
+    rmSync(sideTmp, { recursive: true, force: true });
+  });
+  const session = await login(base);
+  assert.equal((await issueCoverTicket(base, 'wrong-key')).status, 401);
+  assert.equal((await issueCoverTicket(base, session, '../bad')).status, 400);
+  assert.equal((await issueCoverTicket(base, session, 'missing')).status, 404);
+  assert.equal((await fetch(`${base}/cover?ticket=unknown`)).status, 404);
+  const tickets = [];
+  for (const token of [session, 'good-key']) {
+    const r = await issueCoverTicket(base, token);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+    const body = await r.json();
+    assert.deepEqual(Object.keys(body), ['ticket']);
+    assert.match(body.ticket, /^[a-f0-9-]{36}$/);
+    assert.notEqual(body.ticket, token);
+    const url = `${base}/cover?ticket=${body.ticket}`;
+    assert.equal((await fetch(url + '&item=other&w=200')).status, 400);
+    assert.equal((await fetch(url + '&token=good-key')).status, 400);
+    const image = await fetch(url);
+    assert.equal(image.status, 200);
+    assert.equal(image.headers.get('cache-control'), 'no-store');
+    const jpeg = Buffer.from(await image.arrayBuffer());
+    const decoded = spawnSync('ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-pix_fmt', 'rgb24',
+      '-f', 'rawvideo', 'pipe:1'], { input: jpeg });
+    assert.equal(decoded.status, 0, decoded.stderr.toString());
+    assert.equal(decoded.stdout.length, 40 * 80 * 3);
+    tickets.push(body.ticket);
+  }
+  assert.notEqual(tickets[0], tickets[1]);
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  for (const ticket of tickets) {
+    assert.equal((await fetch(`${base}/cover?ticket=${ticket}`)).status, 404);
+  }
+  for (const secret of [session, 'good-key', ...tickets]) { assert.ok(!finish().includes(secret)); }
 });

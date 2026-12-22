@@ -21,7 +21,7 @@ module PodcastSettings {
     }
     function cancelPending() {
         var next = epoch() + 1;
-        Application.Storage.setValue(EPOCH, next);
+        Store.put(EPOCH, next);
         return next;
     }
     function same(a, b) { return (a == null) ? (b == null) : a.equals(b); }
@@ -59,7 +59,7 @@ module PodcastSettings {
                 cancelJob(jobs[i]);
             }
         }
-        Application.Storage.setValue(SCOPE, {
+        Store.put(SCOPE, {
             "server" => server, "token" => token, "generation" => generation
         });
         return generation;
@@ -113,7 +113,7 @@ module PodcastSettings {
             "scope" => scope, "suppressed" => suppressed,
             "speed" => PlaybackSpeed.normalize(previous["speed"]) };
         // Value before index on enable; disabled value before job cancellation.
-        Application.Storage.setValue(key(show), config);
+        Store.put(key(show), config);
         if (enabled) {
             if (!contains(ids, show)) { ids.add(show); }
         } else {
@@ -124,7 +124,7 @@ module PodcastSettings {
             ids = kept;
             cancelAutomaticJobs(show);
         }
-        Application.Storage.setValue(INDEX, ids);
+        Store.put(INDEX, ids);
         return true;
     }
     function setSpeed(show, title, speed) {
@@ -133,7 +133,7 @@ module PodcastSettings {
         config["scope"] = ensureScope();
         config["speed"] = PlaybackSpeed.normalize(speed);
         config["generation"] = cancelPending();
-        Application.Storage.setValue(key(show), config);
+        Store.put(key(show), config);
     }
     function cancelJob(itemId) {
         JobStore.remove(itemId);
@@ -170,7 +170,7 @@ module PodcastSettings {
         if ((old == null) && ((JobStore.get(itemId) != null) || (BookStore.get(itemId) != null))) {
             return false;
         }
-        Application.Storage.setValue(ownerKey(itemId), {
+        Store.put(ownerKey(itemId), {
             "show" => show, "generation" => generation, "scope" => ensureScope()
         });
         return true;
@@ -245,7 +245,7 @@ module PodcastSettings {
             } else {
                 excluded.add(itemId);
                 config["suppressed"] = excluded;
-                Application.Storage.setValue(key(record["show"]), config);
+                Store.put(key(record["show"]), config);
             }
         }
         release(itemId);
@@ -261,7 +261,7 @@ module PodcastSettings {
                 if (!excluded[j].equals(itemId)) { kept.add(excluded[j]); }
             }
             config["suppressed"] = kept;
-            Application.Storage.setValue(key(shows[i]), config);
+            Store.put(key(shows[i]), config);
         }
         release(itemId);
     }

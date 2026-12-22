@@ -48,7 +48,7 @@ class DownloadedMenuDelegate extends WatchUi.Menu2InputDelegate {
         // depends on connectivity right now (phone in range / WiFi) - the same
         // constraint every sidecar call has.
         if ((id instanceof Toybox.Lang.String) && id.equals("syncnow")) {
-            Application.Storage.setValue(Store.FORCE_SYNC, true);
+            Store.put(Store.FORCE_SYNC, true);
             Communications.startSync();
             Notify.flash(Rez.Strings.syncing);
             return;
@@ -117,7 +117,7 @@ class DownloadedMenuDelegate extends WatchUi.Menu2InputDelegate {
             for (var i = 0; i < jobIds.size(); ++i) {
                 BookStore.dropArtIfUnindexed(jobIds[i]);
             }
-            Application.Storage.setValue(Store.DELETE_LIST, []);
+            Store.put(Store.DELETE_LIST, []);
             mMenu.refresh();
             Notify.flash(Rez.Strings.queueCleared);
             return;

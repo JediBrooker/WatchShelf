@@ -56,7 +56,7 @@ the sidecar**:
 - `/transcode` cuts a small on-demand AAC/M4A chunk out of any file via HTTP Range
   (it never downloads the whole gigabyte), with a real container so the native
   player shows a position/time indicator;
-- `/cover` serves a small image for the native player;
+- `/cover-ticket` prepares a small JPEG for the native player, then `/cover` serves it by ticket;
 - `/login` + `/progress` proxy to ABS, so **Audiobookshelf itself never has to be
   exposed to the internet** — it can stay fully private.
 
@@ -88,7 +88,8 @@ same guide.
   |
   |-- login:    POST {sidecar}/login        -> ABS token (stored; password discarded)
   |-- browse:   GET  {sidecar}/{libraries|continue|list|authors|series|collections}
-  |-- select:   GET  {sidecar}/cover?item    -> optional player art via phone
+  |-- select:   POST {sidecar}/cover-ticket  -> temporary ticket for one cover
+  |             GET  {sidecar}/cover?ticket  -> optional player art via phone
   |-- open:     GET  {sidecar}/files?item    -> files + saved progress (lean)
   |-- queue:    split only the unlistened suffix into ~3-min chunks
   |-- sync:     GET  {sidecar}/transcode?item&file&start&end -> M4A chunk
@@ -106,13 +107,15 @@ same guide.
 - **Set up on the watch.** Choose **Browse library → Type on watch** and
   enter the sidecar URL, ABS username and password. This works for sideloads
   too. The watch keeps a token and discards the password.
-- **Player covers.** With a phone connected, WatchShelf requests a small
-  cover when you choose a title to download. For existing downloads, open
-  **Play downloaded** and select the title to fetch missing art. Once cached,
-  it works offline. The lists stay text-only. Missing art never holds up
-  playback. A custom proxy header disables new image requests because the
+- **Player covers.** Update the sidecar to enable covers. With a phone
+  connected, choose a book to download or open a title in **Play downloaded**
+  to fetch missing art. The image request uses a 60-second ticket for one
+  prepared JPEG. Your API key or login token stays out of the image URL.
+  The watch keeps up to three covers offline and discards them if it needs
+  space for progress or downloads. Older sidecars still work without covers.
+  A custom proxy header disables new cover requests because the
   [Garmin image API](https://developer.garmin.com/connect-iq/api-docs/Toybox/Communications.html#makeImageRequest-instance_function)
-  cannot send it. Update the sidecar to bound portrait covers in both dimensions.
+  cannot send it.
 - **Chunks** are ~3-min, 96 kbps mono AAC by default in a real M4A container
   (~2 MB) — the container is what lets the native player show a position/time
   indicator. Set `TRANSCODE_AUDIO_BITRATE_KBPS` and
