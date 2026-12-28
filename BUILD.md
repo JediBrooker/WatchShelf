@@ -55,7 +55,7 @@ your ABS username, and your ABS password — no settings screen needed for a
 sideloaded install.
 
 The two Properties below exist only for the **Connect IQ Store** path (phone
-settings via Garmin Connect Mobile / Express aren't reachable for a sideloaded
+settings via Connect IQ Store aren't reachable for a sideloaded
 app), and are a fallback if you'd rather not log in on-watch:
 
 | Setting | Example |
@@ -69,7 +69,7 @@ app), and are a fallback if you'd rather not log in on-watch:
 2. Connect the watch by USB - it mounts as a drive.
 3. Copy `bin/WatchShelf.prg` to the watch's **`GARMIN/APPS/`** folder.
 4. Eject. WatchShelf appears under the watch's **Music / audio providers**.
-5. Open it → **Log in** → enter the **sidecar's** URL (not ABS's) + your ABS
+5. Open it → **Browse library → Type on watch** → enter the **sidecar's** URL (not ABS's) + your ABS
    username + password.
 6. **On-device the sidecar MUST be HTTPS on port 443 with a valid CA cert** -
    self-signed / LAN-only / custom-port fails the watch's audio downloader even
@@ -132,6 +132,18 @@ and all 61 sidecar tests passed. The many-file playlist fix (#114) was checked
 in the simulator only, where the watchdog is enforced in app mode; the crash
 log off the reporter's watch decodes to the code path it changes. It has not
 been run on a physical watch.
+
+For b49, `make package` built all 151 eligible firmware variants across
+93 targets from `dfab02e` with SDK 9.2.0. The app ID, signing key and target
+set match b48. The manifest and program signatures verified. Every program
+contains the b49 tag, the cover ticket route and the bounded cache index.
+The same app source passed 130 Monkey C tests on each of `fenix9pro47mm`,
+`descentmk351mm`, `fenix8solar51mm` and `fr645m`. All 62 sidecar tests passed.
+
+Use `bin/WatchShelf-b49.iq` with the [listing and changelog](store-assets/STORE_LISTING.md).
+Before submitting, verify setup, cover retrieval and offline playback on a watch.
+The [track transition measurements](docs/playback-transitions.md) cover app
+processing time. The reported pause still needs a physical-watch comparison.
 
 b41 also passed all 45 Monkey C tests on the `fenix847mm` simulator and all
 18 sidecar tests (`npm test` in `sidecar/`). The text-only About row renders on

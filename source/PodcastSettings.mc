@@ -21,7 +21,7 @@ module PodcastSettings {
     }
     function cancelPending() {
         var next = epoch() + 1;
-        Application.Storage.setValue(EPOCH, next);
+        Store.put(EPOCH, next);
         return next;
     }
     function same(a, b) { return (a == null) ? (b == null) : a.equals(b); }
@@ -59,7 +59,7 @@ module PodcastSettings {
                 cancelJob(jobs[i]);
             }
         }
-        Application.Storage.setValue(SCOPE, {
+        Store.put(SCOPE, {
             "server" => server, "token" => token, "generation" => generation
         });
         return generation;
@@ -113,7 +113,7 @@ module PodcastSettings {
             "scope" => scope, "suppressed" => suppressed,
             "speed" => PlaybackSpeed.normalize(previous["speed"]) };
         // Value before index on enable; disabled value before job cancellation.
-        Application.Storage.setValue(key(show), config);
+        Store.put(key(show), config);
         if (enabled) {
             if (!contains(ids, show)) { ids.add(show); }
         } else {
@@ -124,7 +124,7 @@ module PodcastSettings {
             ids = kept;
             cancelAutomaticJobs(show);
         }
-        Application.Storage.setValue(INDEX, ids);
+        Store.put(INDEX, ids);
         return true;
     }
     function setSpeed(show, title, speed) {
@@ -133,7 +133,7 @@ module PodcastSettings {
         config["scope"] = ensureScope();
         config["speed"] = PlaybackSpeed.normalize(speed);
         config["generation"] = cancelPending();
-        Application.Storage.setValue(key(show), config);
+        Store.put(key(show), config);
     }
     function cancelJob(itemId) {
         JobStore.remove(itemId);
@@ -170,7 +170,7 @@ module PodcastSettings {
         if ((old == null) && ((JobStore.get(itemId) != null) || (BookStore.get(itemId) != null))) {
             return false;
         }
-        Application.Storage.setValue(ownerKey(itemId), {
+        Store.put(ownerKey(itemId), {
             "show" => show, "generation" => generation, "scope" => ensureScope()
         });
         return true;
@@ -245,7 +245,7 @@ module PodcastSettings {
             } else {
                 excluded.add(itemId);
                 config["suppressed"] = excluded;
-                Application.Storage.setValue(key(record["show"]), config);
+                Store.put(key(record["show"]), config);
             }
         }
         release(itemId);
@@ -261,7 +261,7 @@ module PodcastSettings {
                 if (!excluded[j].equals(itemId)) { kept.add(excluded[j]); }
             }
             config["suppressed"] = kept;
-            Application.Storage.setValue(key(shows[i]), config);
+            Store.put(key(shows[i]), config);
         }
         release(itemId);
     }
@@ -275,15 +275,7 @@ module PodcastMenus {
             new PodcastShowDelegate(show, title), WatchUi.SLIDE_LEFT);
     }
     function manage() {
-        var menu = new WatchUi.Menu2({ :title => WatchUi.loadResource(Rez.Strings.podcastDownloads) });
-        var shows = PodcastSettings.list();
-        for (var i = 0; i < shows.size(); ++i) {
-            var config = PodcastSettings.get(shows[i]);
-            menu.addItem(new WatchUi.MenuItem(config["title"], null, shows[i], null));
-        }
-        menu.addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.podcastAddShow),
-            null, "__browse__", null));
-        WatchUi.pushView(menu, new PodcastManageDelegate(), WatchUi.SLIDE_LEFT);
+        WatchUi.pushView(new PodcastManageMenu(), new PodcastManageDelegate(), WatchUi.SLIDE_LEFT);
     }
     function enabledLabel(enabled) {
         return WatchUi.loadResource(enabled ? Rez.Strings.podcastOn : Rez.Strings.sleepOff);
@@ -297,6 +289,22 @@ class PodcastManageDelegate extends WatchUi.Menu2InputDelegate {
         } else { PodcastMenus.showSettings(item.getId(), item.getLabel()); }
     }
     function onBack() { WatchUi.popView(WatchUi.SLIDE_RIGHT); }
+}
+// Lists the shows downloading automatically. "Add show" and a show's own
+// settings both open on top of it and can add or drop a show, so the list is
+// rebuilt each time it is shown.
+class PodcastManageMenu extends WatchUi.Menu2 {
+    function initialize() {
+        Menu2.initialize({ :title => WatchUi.loadResource(Rez.Strings.podcastDownloads) });
+        var shows = PodcastSettings.list();
+        for (var i = 0; i < shows.size(); ++i) {
+            var config = PodcastSettings.get(shows[i]);
+            addItem(new WatchUi.MenuItem(config["title"], null, shows[i], null));
+        }
+        addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.podcastAddShow),
+            null, "__browse__", null));
+    }
+    function onShow() { MenuRows.sync(self, new PodcastManageMenu()); }
 }
 class PodcastShowMenu extends WatchUi.Menu2 {
     function initialize(show, title) {

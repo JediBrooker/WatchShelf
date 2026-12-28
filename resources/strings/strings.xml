@@ -57,7 +57,12 @@
     <string id="setupTitle">Set up</string>
     <string id="setupOnPhone">Use phone (faster)</string>
     <string id="setupOnWatch">Type on watch</string>
-    <string id="setupPhoneHelp">On your phone:\nGarmin Connect\n> WatchShelf\n> Settings\n\nStore installs only</string>
+    <string id="setupStoreOnly">Store installs only</string>
+    <string id="setupMusic">Device &gt; My Music</string>
+    <string id="setupSettings">Settings</string>
+    <string id="setupPhoneTitle">On your phone</string>
+    <string id="setupSidecar">Sidecar HTTPS URL</string>
+    <string id="setupSave">Enter key and Save</string>
 
     <!-- per-book playback speed, chosen AFTER download (see BookStore variants) -->
     <string id="playbackSpeed">Playback speed</string>

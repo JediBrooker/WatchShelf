@@ -113,11 +113,15 @@ const postProgress = token => request('/progress', token, {
   method: 'POST', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ itemId: 'book', currentTime: 12, duration: 60 }),
 });
-// Every route that needs an access token, including the three that resolve it
+// Every route that needs an access token, including those that resolve it
 // directly rather than through absJson.
 const everyRoute = {
   transcode: token => request('/transcode?item=book&file=1&fmt=m4a3&start=0&end=1', token),
   cover: token => request('/cover?item=book', token),
+  'cover ticket': token => fetch(`${base}/cover-ticket`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ item: 'book', token }),
+  }),
   'progress write': postProgress,
   'progress read': token => request('/progress?item=book', token),
   libraries: token => request('/libraries', token),

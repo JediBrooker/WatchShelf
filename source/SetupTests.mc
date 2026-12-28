@@ -60,3 +60,37 @@ function phoneSettingsAloneFullyConfigure(logger) {
     logger.debug("phone settings alone configure the app; on-watch login wins over them");
     return true;
 }
+
+// Only the final screen change is replaced. A second timer tick or a queued
+// tick after Back must never replace whichever screen the user went to next.
+(:test)
+class PhoneSetupHarness extends PhoneSetupMenu {
+    var opened = 0;
+    function initialize() { PhoneSetupMenu.initialize(); }
+    function openLibrary() { opened += 1; }
+}
+
+(:test)
+function phoneSetupWaitsForBothSettingsThenOpensOnce(logger) {
+    AbsApi.logout();
+    Application.Properties.setValue(Settings.SERVER_URL, "");
+    Application.Properties.setValue(Settings.API_KEY, "");
+    var help = new PhoneSetupHarness();
+    help.onShow();
+    help.check();
+    Application.Properties.setValue(Settings.SERVER_URL, "https://example.org");
+    help.check();
+    Test.assertEqual(help.opened, 0);
+    help.onHide();
+    Application.Properties.setValue(Settings.API_KEY, "key");
+    help.check();
+    Test.assertEqual(help.opened, 0);
+    help.onShow();
+    help.check();
+    help.check();
+    help.onHide();
+    Application.Properties.setValue(Settings.SERVER_URL, "");
+    Application.Properties.setValue(Settings.API_KEY, "");
+    Test.assertEqual(help.opened, 1);
+    return true;
+}

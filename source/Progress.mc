@@ -36,7 +36,7 @@ module Progress {
     }
 
     function save(m) {
-        Application.Storage.setValue(Store.PROGRESS, m);
+        Store.put(Store.PROGRESS, m);
     }
 
     function get(itemId) {
@@ -104,7 +104,7 @@ module Progress {
         try {
             var prev = Application.Storage.getValue(Store.MERGE_CONFLICT);
             var count = ((prev != null) && (prev["count"] != null)) ? prev["count"] + 1 : 1;
-            Application.Storage.setValue(Store.MERGE_CONFLICT, {
+            Store.put(Store.MERGE_CONFLICT, {
                 "count" => count,
                 "skew"  => serverTs - localTs,
                 "lost"  => localPos - serverPos,

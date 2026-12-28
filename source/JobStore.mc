@@ -41,7 +41,7 @@ module JobStore {
     function nextGeneration() {
         var n = Application.Storage.getValue("jobGeneration");
         n = (n == null) ? 1 : n + 1;
-        Application.Storage.setValue("jobGeneration", n);
+        Store.put("jobGeneration", n);
         return n;
     }
 
@@ -62,13 +62,13 @@ module JobStore {
     }
 
     function put(itemId, job) {
-        Application.Storage.setValue(key(itemId), job);
+        Store.put(key(itemId), job);
         var index = list();
         for (var i = 0; i < index.size(); ++i) {
             if (index[i].equals(itemId)) { return; }
         }
         index.add(itemId);
-        Application.Storage.setValue(INDEX, index);
+        Store.put(INDEX, index);
     }
 
     function remove(itemId) {
@@ -78,7 +78,7 @@ module JobStore {
             if (!index[i].equals(itemId)) { out.add(index[i]); }
         }
         if (out.size() > 0) {
-            Application.Storage.setValue(INDEX, out);
+            Store.put(INDEX, out);
         } else {
             Application.Storage.deleteValue(INDEX);
         }

@@ -9,8 +9,13 @@ using Toybox.WatchUi;
 // onDone() the way Garmin's own MonkeyMusic sample does it).
 class DownloadedMenuDelegate extends WatchUi.Menu2InputDelegate {
 
-    function initialize() {
+    // Rows changed here behind a toast (no view change, so no onShow) are
+    // refreshed through the menu itself.
+    private var mMenu;
+
+    function initialize(menu) {
         Menu2InputDelegate.initialize();
+        mMenu = menu;
     }
 
     function onSelect(item) {
@@ -43,7 +48,7 @@ class DownloadedMenuDelegate extends WatchUi.Menu2InputDelegate {
         // depends on connectivity right now (phone in range / WiFi) - the same
         // constraint every sidecar call has.
         if ((id instanceof Toybox.Lang.String) && id.equals("syncnow")) {
-            Application.Storage.setValue(Store.FORCE_SYNC, true);
+            Store.put(Store.FORCE_SYNC, true);
             Communications.startSync();
             Notify.flash(Rez.Strings.syncing);
             return;
@@ -112,7 +117,8 @@ class DownloadedMenuDelegate extends WatchUi.Menu2InputDelegate {
             for (var i = 0; i < jobIds.size(); ++i) {
                 BookStore.dropArtIfUnindexed(jobIds[i]);
             }
-            Application.Storage.setValue(Store.DELETE_LIST, []);
+            Store.put(Store.DELETE_LIST, []);
+            mMenu.refresh();
             Notify.flash(Rez.Strings.queueCleared);
             return;
         }
