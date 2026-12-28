@@ -30,6 +30,23 @@ module Store {
         }
     }
 
+    // Clear everything a version change invalidates: downloads, queued jobs and
+    // podcast ownership of episodes that are no longer on the watch. The login,
+    // proxy header, listening progress (it may not have reached ABS yet) and
+    // podcast subscriptions are not shape-versioned, so they are carried across.
+    function wipeDownloads() {
+        var keys = [SERVER, TOKEN, PROXY_NAME, PROXY_VALUE, PROGRESS,
+            PodcastSettings.INDEX, PodcastSettings.SCOPE, PodcastSettings.EPOCH];
+        var shows = PodcastSettings.rawList();
+        for (var i = 0; i < shows.size(); ++i) { keys.add(PodcastSettings.key(shows[i])); }
+        var values = [];
+        for (var i = 0; i < keys.size(); ++i) { values.add(Application.Storage.getValue(keys[i])); }
+        Application.Storage.clearValues();
+        for (var i = 0; i < keys.size(); ++i) {
+            if (values[i] != null) { put(keys[i], values[i]); }
+        }
+    }
+
     // Queued download jobs live in JobStore (one job per key + a small
     // index) - O(files) inos/durs arrays per job must not share one value.
     // ALWAYS read queue state fresh per event, never held across events: a

@@ -97,3 +97,25 @@ function bookSlotsDeleteAroundGaps(logger) {
     Test.assertMessage(BookStore.get(SlotFixtures.BOOK) == null, "metadata gone last");
     return true;
 }
+
+// A version change drops every download, but not listening that has yet to
+// reach Audiobookshelf, nor the podcast subscriptions.
+(:test)
+function versionWipeKeepsProgressAndSubscriptions(logger) {
+    PodcastFixtures.clear();
+    PodcastFixtures.show(2, false);
+    PodcastFixtures.downloaded(PodcastFixtures.ONE, true);
+    Progress.record(PodcastFixtures.ONE, 120, 100, false);
+
+    Store.wipeDownloads();
+
+    Test.assertEqual(BookStore.count(PodcastFixtures.ONE), 0);
+    Test.assertMessage(PodcastSettings.owner(PodcastFixtures.ONE) == null, "ownership went with the audio");
+    Test.assertEqual(Progress.get(PodcastFixtures.ONE)[0], 120);
+    Test.assertMessage(Progress.hasDirty(), "unsent listening is still queued to send");
+    Test.assertEqual(PodcastSettings.list().size(), 1);
+    Test.assertEqual(PodcastSettings.get(PodcastFixtures.SHOW)["limit"], 2);
+    PodcastFixtures.own(PodcastFixtures.ONE); // the episode can be downloaded again
+    PodcastFixtures.clear();
+    return true;
+}

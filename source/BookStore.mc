@@ -102,11 +102,11 @@ module BookStore {
     // Which slot already holds this speed, or -1. An empty slot never matches.
     function slotForSpeed(itemId, speed) {
         var want = PlaybackSpeed.normalize(speed);
-        if (countFor(itemId, SLOT_PRIMARY) > 0) {
+        if (firstHeldIn(itemId, SLOT_PRIMARY) >= 0) {
             var sp = slotSpeed(itemId, SLOT_PRIMARY);
             if ((sp != null) && (sp == want)) { return SLOT_PRIMARY; }
         }
-        if (countFor(itemId, SLOT_ALT) > 0) {
+        if (firstHeldIn(itemId, SLOT_ALT) >= 0) {
             var sa = slotSpeed(itemId, SLOT_ALT);
             if ((sa != null) && (sa == want)) { return SLOT_ALT; }
         }
@@ -164,7 +164,9 @@ module BookStore {
     // Lowest global chunk held by the active variant, or -1 when it holds
     // none. One page in memory at a time, stopping at the first held slot.
     function firstHeld(itemId) {
-        var slot = activeSlot(itemId);
+        return firstHeldIn(itemId, activeSlot(itemId));
+    }
+    function firstHeldIn(itemId, slot) {
         var r = pageRange(itemId);
         for (var p = r[0]; p <= r[1]; ++p) {
             var arr = Application.Storage.getValue(pageKeyFor(itemId, slot, p));
@@ -513,9 +515,10 @@ module BookStore {
         // Chunks.at() per part costs parts x files and trips the watchdog on a
         // book split into many files (issue #114).
         var cursor = new Chunks.Cursor(meta["durs"]);
+        var slot = activeSlot(itemId);
         var r = pageRange(itemId);
         for (var p = r[0]; p <= r[1]; ++p) {
-            var arr = Application.Storage.getValue(pageKey(itemId, p));
+            var arr = Application.Storage.getValue(pageKeyFor(itemId, slot, p));
             if (arr == null) { continue; }
             for (var i = 0; i < arr.size(); ++i) {
                 var k = p * PAGE_SIZE + i;

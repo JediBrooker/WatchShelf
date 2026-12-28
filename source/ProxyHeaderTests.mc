@@ -101,16 +101,7 @@ function proxyHeaderSurvivesVersionWipe(logger) {
     Application.Storage.setValue(Store.TOKEN, "tok");
     Application.Storage.setValue(Store.BOOK_INDEX, ["dummy"]);
 
-    // Exactly what WatchShelfApp.initialize() does on a version change.
-    var server = Application.Storage.getValue(Store.SERVER);
-    var token = Application.Storage.getValue(Store.TOKEN);
-    var pName = Application.Storage.getValue(Store.PROXY_NAME);
-    var pValue = Application.Storage.getValue(Store.PROXY_VALUE);
-    Application.Storage.clearValues();
-    if (server != null) { Application.Storage.setValue(Store.SERVER, server); }
-    if (token != null) { Application.Storage.setValue(Store.TOKEN, token); }
-    if (pName != null) { Application.Storage.setValue(Store.PROXY_NAME, pName); }
-    if (pValue != null) { Application.Storage.setValue(Store.PROXY_VALUE, pValue); }
+    Store.wipeDownloads();
 
     Test.assertMessage(AbsApi.hasProxyHeader(), "header survived the wipe");
     Test.assertEqual(AbsApi.getOptions()[:headers]["X-Client-Authentication"], "s3cr3t");

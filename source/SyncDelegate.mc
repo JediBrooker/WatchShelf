@@ -479,7 +479,7 @@ class WatchShelfSyncDelegate extends Communications.SyncDelegate {
             // for the same transfer on every poll, and mPaused stops this run
             // coming back to it. Only a failure retrying cannot fix cancels the
             // job; its committed BookStore suffix stays playable, and re-selecting
-            // the book resumes at first+count.
+            // the book resumes after the last part it holds.
             var keep = recoverable || (job["autoShow"] != null);
             mSyncError = Errors.downloadMessage(code);
             var title = (job["title"] != null) ? job["title"] : "Book";
