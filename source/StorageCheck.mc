@@ -24,15 +24,21 @@ module StorageCheck {
         return seconds.toLong() * kbps * 125 * 102 / speed;
     }
 
-    // Source seconds from the start of global chunk k to the end of the book.
-    function secondsFrom(durs, k) {
+    // Source second where global chunk k starts, or where the book ends when
+    // there is no such chunk.
+    function startOf(durs, k) {
         var c = Chunks.at(durs, k);
-        if (c == null) { return 0; }
+        if (c != null) { return c["start"]; }
         var total = 0;
         for (var i = 0; i < durs.size(); ++i) {
             if (durs[i] > 0) { total += durs[i]; }
         }
-        var left = total - c["start"];
+        return total;
+    }
+
+    // Source seconds in chunks k..limit-1.
+    function secondsFrom(durs, k, limit) {
+        var left = startOf(durs, limit) - startOf(durs, k);
         return (left > 0) ? left : 0;
     }
 
@@ -60,13 +66,6 @@ module StorageCheck {
         }
         if (durs.size() == 0) { return 0; }
 
-        var meta = BookStore.get(itemId);
-        if ((meta != null) && (BookStore.activeSpeed(itemId) == speed)
-            && Chunks.same(meta["durs"], durs) && !Progress.isFinished(itemId)
-            && (BookStore.lastHeld(itemId) >= 0)) {
-            return secondsFrom(durs, BookStore.nextChunk(itemId));
-        }
-
         var pos = 0;
         var finished = false;
         var local = Progress.get(itemId);
@@ -77,7 +76,16 @@ module StorageCheck {
             pos = remote["currentTime"];
             finished = (remote["isFinished"] == true);
         }
-        return secondsFrom(durs, finished ? 0 : Chunks.indexAt(durs, pos));
+        if (finished) { pos = 0; }
+        var limit = DownloadWindow.limitAt(itemId, durs, pos);
+
+        var meta = BookStore.get(itemId);
+        if ((meta != null) && (BookStore.activeSpeed(itemId) == speed)
+            && Chunks.same(meta["durs"], durs) && !Progress.isFinished(itemId)
+            && (BookStore.lastHeld(itemId) >= 0)) {
+            return secondsFrom(durs, BookStore.nextChunk(itemId), limit);
+        }
+        return secondsFrom(durs, Chunks.indexAt(durs, pos), limit);
     }
 
     // Bytes other queued books still have to download. Their bitrate is
@@ -90,8 +98,8 @@ module StorageCheck {
             if (ids[i].equals(excludeId) || Downloads.containsId(doomed, ids[i])) { continue; }
             var job = JobStore.get(ids[i]);
             if ((job == null) || !(job["durs"] instanceof Lang.Array)) { continue; }
-            var done = (job["done"] != null) ? job["done"] : 0;
-            total += bytesFor(secondsFrom(job["durs"], done),
+            total += bytesFor(secondsFrom(job["durs"],
+                DownloadWindow.next(ids[i], job), DownloadWindow.limit(ids[i], job["durs"])),
                 PlaybackSpeed.normalize(job["speed"]), kbps);
         }
         return total;

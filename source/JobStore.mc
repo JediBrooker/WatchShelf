@@ -93,6 +93,9 @@ module JobStore {
         PodcastSettings.cancelPending();
         var index = list();
         for (var i = 0; i < index.size(); ++i) {
+            // Waiting for the listener to move on, not for a download.
+            var job = get(index[i]);
+            if ((job != null) && (DownloadWindow.left(index[i], job) <= 0)) { continue; }
             if (PodcastSettings.owner(index[i]) != null) { PodcastSettings.suppress(index[i]); }
             remove(index[i]);
         }

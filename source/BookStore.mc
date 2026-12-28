@@ -303,6 +303,20 @@ module BookStore {
         return lastHeld(itemId) + 1;
     }
 
+    // First chunk from k on that the active variant does not hold.
+    function nextEmpty(itemId, k) {
+        var slot = activeSlot(itemId);
+        while (true) {
+            var p = (k / PAGE_SIZE).toNumber();
+            var arr = Application.Storage.getValue(pageKeyFor(itemId, slot, p));
+            if (arr == null) { return k; }
+            for (var i = k - p * PAGE_SIZE; i < PAGE_SIZE; ++i) {
+                if ((i >= arr.size()) || (arr[i] == null)) { return p * PAGE_SIZE + i; }
+            }
+            k = (p + 1) * PAGE_SIZE;
+        }
+    }
+
     // Record GLOBAL chunk k's cache refId in its own slot. Only that slot's
     // page is read-modified-written, so the write stays small no matter how
     // long the book is or where k falls in it. If a refId is already recorded
@@ -355,37 +369,36 @@ module BookStore {
         }
     }
 
-    // Evict up to `budget` cached parts of a book being deleted and return how
-    // many were evicted, 0 once nothing is left. Takes from the END: the
-    // parked speed first, then the highest page, shortening it in Storage
-    // after each batch. Empty slots cost no budget. So a stop between batches
-    // leaves pages whose remaining refIds are all still recorded, and the next
-    // call carries on from there without stranding any cached audio.
-    function dropSome(itemId, budget) {
+    // Evict up to `budget` cached parts outside chunks from..to-1 (0, 0 keeps
+    // none) and return how many were evicted, 0 once none are left. Takes from
+    // the END: the parked speed first, then the highest page. The rest stay in
+    // their slots, so a stop between batches leaves every remaining refId
+    // recorded, and the next call carries on from there.
+    function dropSome(itemId, from, to, budget) {
         var used = 0;
         var slots = [SLOT_ALT, SLOT_PRIMARY];
         var r = pageRange(itemId);
-        for (var s = 0; (s < slots.size()) && (used < budget); ++s) {
+        for (var s = 0; s < slots.size(); ++s) {
             for (var p = r[1]; (p >= r[0]) && (used < budget); --p) {
+                var k = p * PAGE_SIZE;
+                if ((k >= from) && (k + PAGE_SIZE <= to)) { continue; }
                 var pageKey = pageKeyFor(itemId, slots[s], p);
                 var arr = Application.Storage.getValue(pageKey);
                 if (arr == null) { continue; }
-                // Cut back from the end until the cut holds `budget - used`
-                // parts, then also drop any empty slots it would leave last.
-                var keep = arr.size();
-                var take = 0;
-                while ((keep > 0) && (used + take < budget)) {
-                    keep -= 1;
-                    if (arr[keep] != null) { take += 1; }
+                var before = used;
+                var kept = false;
+                for (var i = arr.size() - 1; i >= 0; --i) {
+                    if (arr[i] == null) { continue; }
+                    if (((k + i < from) || (k + i >= to)) && (used < budget)) {
+                        evict(arr[i]);
+                        arr[i] = null;
+                        used += 1;
+                    } else {
+                        kept = true;
+                    }
                 }
-                while ((keep > 0) && (arr[keep - 1] == null)) { keep -= 1; }
-                for (var i = keep; i < arr.size(); ++i) { evict(arr[i]); }
-                used += take;
-                if (keep == 0) {
-                    Application.Storage.deleteValue(pageKey);
-                } else {
-                    Store.put(pageKey, arr.slice(0, keep));
-                }
+                if (!kept) { Application.Storage.deleteValue(pageKey); }
+                else if (used > before) { Store.put(pageKey, arr); }
             }
         }
         return used;

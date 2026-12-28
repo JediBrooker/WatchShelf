@@ -221,24 +221,24 @@ function bookStoreDropSomeTakesFromTheEnd(logger) {
     // What is evicted must be exactly what is cut from the records: anything
     // else leaves records for audio that is gone and audio with no record.
     BookStore.evicted = [];
-    Test.assertEqual(BookStore.dropSome(DeleteFixtures.BOOK, 8), 8);
+    Test.assertEqual(BookStore.dropSome(DeleteFixtures.BOOK, 0, 0, 8), 8);
     var gone = BookStore.evicted;
     BookStore.evicted = null;
     Test.assertEqual(gone.size(), 8);
-    for (var i = 0; i < 5; ++i) { Test.assertEqual(gone[i], "__ws_del_ref_0_" + i); }
-    Test.assertEqual(gone[5], "__ws_del_ref_4_1");
-    Test.assertEqual(gone[7], "__ws_del_ref_4_3");
+    for (var i = 0; i < 5; ++i) { Test.assertEqual(gone[i], "__ws_del_ref_0_" + (4 - i)); }
+    Test.assertEqual(gone[5], "__ws_del_ref_4_3");
+    Test.assertEqual(gone[7], "__ws_del_ref_4_1");
     Test.assertEqual(BookStore.countFor(DeleteFixtures.BOOK, BookStore.SLOT_ALT), 0);
     Test.assertEqual(BookStore.countFor(DeleteFixtures.BOOK, BookStore.SLOT_PRIMARY), 257);
     var page4 = Application.Storage.getValue(BookStore.pageKeyFor(DeleteFixtures.BOOK, BookStore.SLOT_PRIMARY, 4));
-    Test.assertEqual(page4.size(), 1);
     Test.assertEqual(page4[0], "__ws_del_ref_4_0");
-    Test.assertEqual(BookStore.dropSome(DeleteFixtures.BOOK, 8), 8);
+    Test.assertMessage(page4[1] == null, "evicted parts leave the records");
+    Test.assertEqual(BookStore.dropSome(DeleteFixtures.BOOK, 0, 0, 8), 8);
     Test.assertMessage(Application.Storage.getValue(BookStore.pageKeyFor(DeleteFixtures.BOOK,
         BookStore.SLOT_PRIMARY, 4)) == null, "emptied page removed");
     Test.assertEqual(BookStore.countFor(DeleteFixtures.BOOK, BookStore.SLOT_PRIMARY), 249);
-    Test.assertEqual(BookStore.dropSome(DeleteFixtures.BOOK, 1000), 249);
-    Test.assertEqual(BookStore.dropSome(DeleteFixtures.BOOK, 8), 0);
+    Test.assertEqual(BookStore.dropSome(DeleteFixtures.BOOK, 0, 0, 1000), 249);
+    Test.assertEqual(BookStore.dropSome(DeleteFixtures.BOOK, 0, 0, 8), 0);
     DeleteFixtures.clear();
     return true;
 }

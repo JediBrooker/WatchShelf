@@ -23,10 +23,12 @@ class BookSpeedMenu extends WatchUi.Menu2 {
 }
 
 class BookSpeedMenuDelegate extends WatchUi.Menu2InputDelegate {
+    private var mItemId;
     private var mDownload;
 
     function initialize(itemId) {
         Menu2InputDelegate.initialize();
+        mItemId = itemId;
         mDownload = new BookDownload(itemId);
         mDownload.prefetchArt();
     }
@@ -34,7 +36,8 @@ class BookSpeedMenuDelegate extends WatchUi.Menu2InputDelegate {
     function onSelect(item) {
         var speed = item.getId().toNumber();
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
-        mDownload.start(PlaybackSpeed.normalize(speed));
+        WatchUi.pushView(new DownloadAheadMenu(mItemId),
+            new DownloadAheadDelegate(mDownload, PlaybackSpeed.normalize(speed)), WatchUi.SLIDE_LEFT);
     }
 
     function onBack() {
@@ -103,6 +106,7 @@ class BookMenuDelegate extends WatchUi.Menu2InputDelegate {
 class BookDownload {
     private var mItemId;
     private var mSpeed;
+    private var mHours;
     private var mCover;
 
     function initialize(itemId) { mItemId = itemId; }
@@ -112,8 +116,9 @@ class BookDownload {
         mCover.begin();
     }
 
-    function start(speed) {
+    function start(speed, hours) {
         mSpeed = speed;
+        mHours = hours;
         PodcastSettings.adopt(mItemId);
         AbsApi.getFiles(mItemId, method(:onFiles));
     }
@@ -129,7 +134,10 @@ class BookDownload {
 
         // Issue #101: ask first when the book won't fit in the music budget
         // the firmware gives this app (see StorageCheck).
+        var oldHours = DownloadWindow.hours(mItemId);
+        DownloadWindow.setHours(mItemId, mHours);
         var room = StorageCheck.shortfall(mItemId, mSpeed, data);
+        DownloadWindow.setHours(mItemId, oldHours); // until it is really queued
         if (room != null) {
             WatchUi.pushView(
                 new WatchUi.Confirmation(Lang.format(WatchUi.loadResource(Rez.Strings.confirmNoRoom), room)),
@@ -140,13 +148,20 @@ class BookDownload {
     }
 
     function queueFiles(data) {
+        var oldHours = DownloadWindow.hours(mItemId);
+        DownloadWindow.setHours(mItemId, mHours);
         var error = Downloads.queue(mItemId, mSpeed, data, false);
         if (error != null) {
+            DownloadWindow.setHours(mItemId, oldHours);
             WatchUi.pushView(new ErrorView(WatchUi.loadResource(error)),
                 new ErrorViewDelegate(), WatchUi.SLIDE_LEFT);
             return;
         }
         if (mCover != null) { mCover.saveIfOwned(); }
+        // Fewer hours can leave only parts to drop, which asks for no sync.
+        if (DownloadWindow.left(mItemId, JobStore.get(mItemId)) <= 0) {
+            Store.put(Store.FORCE_SYNC, true);
+        }
         Notify.flash(Rez.Strings.queued);
         Communications.startSync();
     }

@@ -121,8 +121,13 @@ class DownloadedMenu extends WatchUi.Menu2 {
 
     function hasQueued() {
         var deleteList = Application.Storage.getValue(Store.DELETE_LIST);
-        return (JobStore.list().size() > 0)
-            || ((deleteList != null) && (deleteList.size() > 0));
+        if ((deleteList != null) && (deleteList.size() > 0)) { return true; }
+        var jobIds = JobStore.list();
+        for (var i = 0; i < jobIds.size(); ++i) {
+            var job = JobStore.get(jobIds[i]);
+            if ((job == null) || (DownloadWindow.left(jobIds[i], job) > 0)) { return true; }
+        }
+        return false;
     }
 
     // Show used cache space in the menu title. CacheStatistics exposes `size`

@@ -194,18 +194,20 @@ module Downloads {
         if (base >= expected) {
             return Rez.Strings.nothingToDownload;
         }
-        var planned = expected - base;
 
         // Re-selecting an already-fully-downloaded book must not silently queue
         // a full re-download - tell the user it's already there instead. A
-        // drifted book is never "already there": its data is scheduled to go.
-        if (!drifted && (BookStore.count(itemId) >= planned)) {
+        // drifted book is never "already there": its data is scheduled to go. Nor
+        // is one kept to a window, which needs its job to fetch later parts.
+        if (!drifted && (oldJob == null) && (DownloadWindow.hours(itemId) == 0)
+            && (BookStore.count(itemId) >= expected - base)) {
             return Rez.Strings.alreadyDownloaded;
         }
 
         // Total-chunk cap: playback builds O(total chunks) structures inside
         // the 512KB audioContentProvider ceiling, so the watch-wide total
         // (downloaded + queued, all books) is bounded - see Chunks.MAX_TOTAL.
+        var planned = DownloadWindow.planned(itemId, durs, base);
         if (plannedChunks(itemId) + planned + (!drifted ? (BookStore.totalChunks(itemId) - BookStore.count(itemId)) : 0) > Chunks.MAX_TOTAL) {
             return Rez.Strings.downloadsFull;
         }
@@ -285,6 +287,24 @@ module Downloads {
         return null;
     }
 
+    // Play a speed the watch already holds. A job still open for the book moves
+    // to that speed too: its chunks are saved into whichever speed is active.
+    function switchSpeed(itemId, speed) {
+        if (!BookStore.switchTo(itemId, speed)) { return false; }
+        var job = JobStore.get(itemId);
+        if (job != null) {
+            job["speed"] = speed;
+            job["done"] = BookStore.nextChunk(itemId);
+            job["gen"] = JobStore.nextGeneration();
+            JobStore.put(itemId, job);
+            // Already complete at this speed, and no window that needs the job.
+            if ((DownloadWindow.hours(itemId) == 0) && (DownloadWindow.left(itemId, job) <= 0)) {
+                JobStore.remove(itemId);
+            }
+        }
+        return true;
+    }
+
     // Long composite podcast IDs can fill a 32KB index before 1,500 audio
     // chunks are reached. Bound the union (each individual index is smaller)
     // to 24KiB with serialization/Unicode margin. No third inventory is built.
@@ -344,9 +364,10 @@ module Downloads {
             var job = JobStore.get(jobIds[i]);
             if (job != null) {
                 var base = (job["base"] != null) ? job["base"] : 0;
-                var planned = Chunks.total(job["durs"]) - base;
-                if (planned > 0) { total += planned; }
-                total += BookStore.totalChunks(jobIds[i]) - BookStore.count(jobIds[i]);
+                var planned = DownloadWindow.planned(jobIds[i], job["durs"], base);
+                var held = BookStore.count(jobIds[i]);
+                total += (planned > held) ? planned : held;
+                total += BookStore.totalChunks(jobIds[i]) - held;
             }
         }
 

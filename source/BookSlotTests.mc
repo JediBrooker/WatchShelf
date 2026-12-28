@@ -86,7 +86,7 @@ function bookSlotsDeleteAroundGaps(logger) {
 
     // Empty slots cost no budget: one eviction takes chunk 150 and its page.
     BookStore.evicted = [];
-    Test.assertEqual(BookStore.dropSome(SlotFixtures.BOOK, 1), 1);
+    Test.assertEqual(BookStore.dropSome(SlotFixtures.BOOK, 0, 0, 1), 1);
     Test.assertEqual(BookStore.evicted[0], SlotFixtures.ref(150));
     BookStore.evicted = null;
     Test.assertMessage(SlotFixtures.page(2) == null, "page with only empty slots left is removed");

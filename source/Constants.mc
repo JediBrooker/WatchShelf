@@ -94,6 +94,8 @@ module Store {
     // sync" (see LastSync in SyncDelegate.mc). One small dictionary of numbers,
     // replaced by each run and never grown by it - O(1) like the two above.
     const LAST_SYNC       = "lastSync";
+    // { itemId => hours to keep ahead }, for books that have it set (DownloadWindow.mc).
+    const AHEAD_HOURS     = "aheadHours";
 }
 
 // ---------------------------------------------------------------------------
