@@ -77,6 +77,11 @@ class ContentDelegate extends Media.ContentDelegate {
 
     function resetContentIterator() {
         var isReset = mIterator != null;
+        // The player also resets when it runs out of parts, for example on a
+        // skip from the last one. That is not a wish to start over: keep the
+        // place, unless the book was just finished.
+        var ranOut = isReset && (mSessionFinishedItem == null) &&
+            (mIterator.index() >= mIterator.size() - 1);
         mIterator = new ContentIterator(mArgs);
         // Garmin defines resetContentIterator as resetting to the beginning of
         // the CURRENT playlist. Consume the one-shot resume mode after initial
@@ -95,6 +100,11 @@ class ContentDelegate extends Media.ContentDelegate {
             // callbacks from the completed iteration remain harmless. The
             // first START from the reset playlist proves a genuine restart.
             if (mSessionFinishedItem != null) { mAwaitingResetStart = true; }
+            if (ranOut) {
+                mIterator.toLast();
+                // Replaying the last part must not move the saved position back.
+                setResumeGuard({ "item" => mSelectedItem, "mode" => "resume" });
+            }
         }
         return mIterator;
     }

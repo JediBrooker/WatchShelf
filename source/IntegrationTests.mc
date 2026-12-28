@@ -1,4 +1,5 @@
 using Toybox.Application;
+using Toybox.Media;
 using Toybox.Test;
 using Toybox.WatchUi;
 
@@ -286,5 +287,39 @@ function playbackCallbacksAroundCursor(logger) {
     Test.assertEqual(it.indexOf("__ws_del_ref_4_43"), 299);
     Test.assertEqual(it.indexOf("missing"), -1);
     DeleteFixtures.clear();
+    return true;
+}
+
+// Running out of parts keeps the place. Any other reset, also one after the
+// book was finished, starts the playlist over.
+(:test)
+function resetAfterTheLastPartKeepsThePlace(logger) {
+    DeleteFixtures.clear();
+    var id = DeleteFixtures.BOOK;
+    DeleteFixtures.downloaded(id, 10, 0);
+    var delegate = new ContentDelegate({ "item" => id, "mode" => "start" });
+    delegate.getContentIterator().positionAtBook(0, 5 * 180);
+    Test.assertEqual(delegate.resetContentIterator().index(), 0);
+
+    var last = 9 * 180;
+    Progress.record(id, last + 60, 1000, false);
+    delegate.getContentIterator().positionAtBook(0, last);
+    delegate.getContentIterator().next();
+    Test.assertEqual(delegate.getContentIterator().index(), 10);
+    Test.assertEqual(delegate.resetContentIterator().index(), 9);
+
+    // The replay writes nothing until it passes the saved position.
+    delegate.syncProgress("__ws_del_ref_0_9", Media.SONG_EVENT_PAUSE, 15);
+    Test.assertEqual(Progress.get(id)[0], last + 60);
+    delegate.syncProgress("__ws_del_ref_0_9", Media.SONG_EVENT_PAUSE, 90);
+    Test.assertEqual(Progress.get(id)[0], last + 90);
+
+    delegate.syncProgress("__ws_del_ref_0_9", Media.SONG_EVENT_COMPLETE, -1);
+    Test.assertMessage(Progress.isFinished(id), "the final part finishes the book");
+    Test.assertEqual(delegate.resetContentIterator().index(), 0);
+
+    DeleteFixtures.clear();
+    SleepTimer.deadline = null;
+    SleepTimer.sessionMinutes = null;
     return true;
 }

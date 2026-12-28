@@ -104,6 +104,7 @@ class ContentIterator extends Media.ContentIterator {
     // offers no scripted UI driver to observe them through, so
     // IntegrationTests reads them here.
     function size()      { return mPlaylist.size(); }
+    function index()     { return mIndex; }
     function startAt(i)  { return mStarts[i]; }
     function globalAt(i) { return mGlobals[i]; }
     function spanAt(i)   { return mSpans[i]; }
@@ -121,6 +122,12 @@ class ContentIterator extends Media.ContentIterator {
             if (mPlaylist[i].equals(refId)) { return i; }
         }
         return -1;
+    }
+
+    // Put the cursor on the last part, or the last one still in the cache.
+    function toLast() {
+        mIndex = mPlaylist.size() - 1;
+        validBackward(mIndex, true);
     }
 
     function get() {
