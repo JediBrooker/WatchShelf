@@ -61,6 +61,7 @@ class WatchShelfSyncDelegate extends Communications.SyncDelegate {
     private var mPodcast;
     private var mPodcastDone;
     private var mToppedUp;      // re-checked the hours ahead after the progress exchange
+    private var mFinishedDone;  // looked for finished books to remove in this run
     private var mForce;
     private var mRun;
     private var mCompleted;
@@ -78,7 +79,7 @@ class WatchShelfSyncDelegate extends Communications.SyncDelegate {
         mCarried = 0; mRetries = 0; mPaused = {}; mStopping = false;
         mSyncError = null; mDeleting = [];
         mRun = 0; mCompleted = true; mFinishing = false;
-        mPodcastDone = false; mToppedUp = false; mForce = false;
+        mPodcastDone = false; mToppedUp = false; mFinishedDone = false; mForce = false;
     }
 
     function deletes() {
@@ -112,7 +113,7 @@ class WatchShelfSyncDelegate extends Communications.SyncDelegate {
                 && !PodcastSchedule.elapsed(now, job["retryAt"], PodcastSchedule.RETRY)) { continue; }
             if (PodcastSchedule.jobAllowed(ids[i], job, false, powered, now)) { return true; }
         }
-        return PodcastSchedule.discoveryNeeded(false, powered, now);
+        return FinishedBooks.due(now) || PodcastSchedule.discoveryNeeded(false, powered, now);
     }
 
     function onStartSync() {
@@ -124,6 +125,7 @@ class WatchShelfSyncDelegate extends Communications.SyncDelegate {
         if (mPodcast != null) { mPodcast.cancel(); }
         stopDeleteTimer();
         mRun += 1; mCompleted = false; mFinishing = false; mPodcastDone = false; mToppedUp = false;
+        mFinishedDone = false;
         mForce = (Application.Storage.getValue(Store.FORCE_SYNC) != null);
         // Recover invalid retention intent even with no enabled subscriptions
         // or while unplugged. Otherwise disabling the final show after a crash
@@ -146,29 +148,8 @@ class WatchShelfSyncDelegate extends Communications.SyncDelegate {
         // progress runs the downloads are already done, so any progress-request
         // failure is harmless. finishSync is reached from BOTH success paths
         // (nothing-to-download here, and all-downloads-done in downloadNext).
-        var toDelete = deletes();
-
-        // Cancel any queued job for a book being deleted BEFORE counting or
-        // downloading anything - otherwise the very sync that deletes the book
-        // resumes its job and resurrects it missing its head chunks.
-        for (var i = 0; i < toDelete.size(); ++i) {
-            JobStore.remove(toDelete[i]);
-        }
-
-        // Un-index FIRST, then evict. A hard kill part-way then leaves an
-        // UNindexed book with orphan chunks (finished by the next sync, never
-        // played) rather than an INDEXED book with missing chunks (which makes
-        // playback start a DIFFERENT book's audio). Prune its progress too, so
-        // a deleted book can never win bestResume() and misdirect a later
-        // native-widget resume to the wrong (or no) book. Each book counts one
-        // op per cached part, plus one for dropping its records.
-        mDeleting = toDelete;
-        for (var i = 0; i < toDelete.size(); ++i) {
-            BookStore.removeFromIndex(toDelete[i]);
-            Progress.remove(toDelete[i]);
-            DownloadWindow.setHours(toDelete[i], 0);
-            mTotal += BookStore.totalChunks(toDelete[i]) + 1;
-        }
+        FinishedBooks.noteAttempt(clockSec());
+        beginDeletes(deletes());
         var jobIds = JobStore.list();
         for (var i = 0; i < jobIds.size(); ++i) {
             var job = JobStore.get(jobIds[i]);
@@ -202,6 +183,31 @@ class WatchShelfSyncDelegate extends Communications.SyncDelegate {
         deleteNext();
     }
 
+    // Prepare books on DELETE_LIST for deleteNext.
+    function beginDeletes(toDelete) {
+        // Cancel any queued job for a book being deleted BEFORE counting or
+        // downloading anything - otherwise the very sync that deletes the book
+        // resumes its job and resurrects it missing its head chunks.
+        for (var i = 0; i < toDelete.size(); ++i) {
+            JobStore.remove(toDelete[i]);
+        }
+
+        // Un-index FIRST, then evict. A hard kill part-way then leaves an
+        // UNindexed book with orphan chunks (finished by the next sync, never
+        // played) rather than an INDEXED book with missing chunks (which makes
+        // playback start a DIFFERENT book's audio). Prune its progress too, so
+        // a deleted book can never win bestResume() and misdirect a later
+        // native-widget resume to the wrong (or no) book. Each book counts one
+        // op per cached part, plus one for dropping its records.
+        mDeleting = toDelete;
+        for (var i = 0; i < toDelete.size(); ++i) {
+            BookStore.removeFromIndex(toDelete[i]);
+            Progress.remove(toDelete[i]);
+            DownloadWindow.setHours(toDelete[i], 0);
+            mTotal += BookStore.totalChunks(toDelete[i]) + 1;
+        }
+    }
+
     // Final, DECOUPLED step of every successful sync: exchange play progress
     // with ABS (pull other devices' positions + merge, then push our offline
     // listens), then complete. ProgressSync always invokes its continuation -
@@ -216,6 +222,10 @@ class WatchShelfSyncDelegate extends Communications.SyncDelegate {
 
     function onProgressDone() {
         if (mCompleted) { return; }
+        if (!mFinishedDone) {
+            mFinishedDone = true;
+            if (removeFinished()) { return; }
+        }
         // The exchange can move a position (listening on another device), and
         // with it the hours to keep. At most once per run.
         if (!mToppedUp) {
@@ -242,6 +252,24 @@ class WatchShelfSyncDelegate extends Communications.SyncDelegate {
             Application.Storage.deleteValue(Store.LAST_SYNC_ERROR);
         }
         complete(mSyncError);
+    }
+
+    // Delete the books ABS just confirmed as finished (issue #122), exactly as
+    // if the user had: DELETE_LIST first, so a stop part-way is finished by the
+    // next sync. deleteNext leads back to finishSync, which exchanges progress
+    // once more. False if there is nothing to remove.
+    function removeFinished() {
+        var ids = FinishedBooks.confirmed(mProgressSync.acknowledgements());
+        if (ids.size() == 0) { return false; }
+        var list = deletes();
+        for (var i = 0; i < ids.size(); ++i) {
+            if (!containsId(list, ids[i])) { list.add(ids[i]); }
+        }
+        Store.put(Store.DELETE_LIST, list);
+        mFinishing = false;
+        beginDeletes(ids);
+        deleteNext();
+        return true;
     }
 
     function onPodcastDone() {
@@ -324,6 +352,7 @@ class WatchShelfSyncDelegate extends Communications.SyncDelegate {
                 continue;
             }
             BookStore.deleteBook(itemId);
+            FinishedBooks.forget(itemId);
             forgetDelete(itemId);
             mDeleting = mDeleting.slice(1, null);
             onOpsDone(1);

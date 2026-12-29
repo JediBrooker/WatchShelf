@@ -43,6 +43,12 @@ class BookActionMenu extends WatchUi.Menu2 {
         if (PodcastSettings.owner(itemId) != null) {
             addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.podcastKeepOnWatch), null, "keep", null));
         }
+        // The same words for a book, as a switch: only "Remove finished books"
+        // would ever take it away.
+        if (FinishedBooks.enabled() && FinishedBooks.isBook(itemId)) {
+            addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.podcastKeepOnWatch),
+                PodcastMenus.enabledLabel(FinishedBooks.isKept(itemId)), "keepbook", null));
+        }
         addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.deleteBook), null, "delete", null));
     }
 
@@ -198,6 +204,13 @@ class BookActionMenuDelegate extends WatchUi.Menu2InputDelegate {
             PodcastSettings.adopt(mItemId);
             Notify.flash(Rez.Strings.podcastKept);
             WatchUi.popView(WatchUi.SLIDE_RIGHT);
+            return;
+        }
+
+        if ((id instanceof Toybox.Lang.String) && id.equals("keepbook")) {
+            var keep = !FinishedBooks.isKept(mItemId);
+            FinishedBooks.setKept(mItemId, keep);
+            item.setSubLabel(PodcastMenus.enabledLabel(keep));
             return;
         }
 

@@ -135,10 +135,12 @@ class ProgressSync {
         if (!Progress.isFinished(itemId) && !remoteFinished) { return false; }
         if (mPullOk.hasKey(itemId)) { return true; }
         if (mRetentionCount >= 50) { return false; }
-        var owner = PodcastSettings.owner(itemId);
-        if (owner == null) { return false; }
-        var settings = PodcastSettings.get(owner["show"]);
-        if (!settings["enabled"] || !settings["removeFinished"]) { return false; }
+        if (!FinishedBooks.covers(itemId)) {
+            var owner = PodcastSettings.owner(itemId);
+            if (owner == null) { return false; }
+            var settings = PodcastSettings.get(owner["show"]);
+            if (!settings["enabled"] || !settings["removeFinished"]) { return false; }
+        }
         mPullOk[itemId] = false; mRetentionCount += 1;
         return true;
     }

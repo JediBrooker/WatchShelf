@@ -5,8 +5,11 @@ self-hosted [Audiobookshelf](https://audiobookshelf.org) (ABS) server on a **Gar
 Tactix 8** (and other music-capable Garmin watches). Log in on the watch, browse your
 whole library, download a book, and listen offline — with two-way progress sync.
 
-> **Current source build `b49`** adds player covers and guided phone setup.
-> It also reduces the work at track changes. Physical-watch playback still
+> **Current source build `b50`** can remove finished audiobooks from the watch
+> (off by default). Tested in the simulator only, not on a physical watch.
+>
+> Build `b49` added player covers and guided phone setup.
+> It also reduced the work at track changes. Physical-watch playback still
 > needs testing. See the [transition measurements](docs/playback-transitions.md).
 >
 > Build `b45` — Deleting a book now removes it in batches and
@@ -175,6 +178,18 @@ see it). WatchShelf appears under the watch's **Music / audio providers**. Open 
 **Browse library** → **Type on watch** (enter your **sidecar** URL, then your ABS
 username and password) → choose a library → **Continue listening / All books / By author / By series / By collection**
 → pick a book → its unlistened tail downloads in chunks.
+
+## Removing finished books
+
+**Downloaded → Remove finished books** (also in the phone settings) is **Off** by
+default. When it is on, a sync deletes a downloaded audiobook from the watch once
+Audiobookshelf confirms it is finished, whichever device you finished it on. Your
+history and finished status in Audiobookshelf are not changed.
+
+- Books that are already finished when you turn it on go at the next sync.
+- To protect one book, open it under **Play downloaded** and turn on **Keep on watch**.
+- A finished book you download again stays until you finish it again.
+- Podcast episodes are not affected; each show has its own setting (below).
 
 ## Podcasts
 

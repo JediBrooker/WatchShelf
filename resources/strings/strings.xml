@@ -129,6 +129,8 @@
     <string id="podcastNewest">Newest first</string>
     <string id="podcastOldest">Oldest first</string>
     <string id="podcastRemoveFinished">Remove finished downloads</string>
+    <!-- Audiobooks (issue #122). A per-book "Keep on watch" overrides it. -->
+    <string id="removeFinishedBooks">Remove finished books</string>
     <string id="podcastKeepOnWatch">Keep on watch</string>
     <string id="podcastKept">Kept on watch</string>
     <string id="podcastShowLimit">Limit of 10 shows.\nTurn off another first.</string>

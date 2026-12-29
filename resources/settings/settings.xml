@@ -42,4 +42,8 @@
             <listEntry value="120">@Strings.sleep120</listEntry>
         </settingConfig>
     </setting>
+    <!-- Same property as the watch's Downloaded -> Remove finished books. -->
+    <setting propertyKey="@Properties.removeFinishedBooks" title="@Strings.removeFinishedBooks">
+        <settingConfig type="boolean"/>
+    </setting>
 </settings>

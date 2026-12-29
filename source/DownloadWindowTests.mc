@@ -178,3 +178,25 @@ function windowCountsOnlyItsHoursAgainstTheCap(logger) {
     WindowFixtures.clear();
     return true;
 }
+
+// One exchange moves this book's position and confirms that another is finished.
+(:test)
+function windowMovesInTheSyncThatRemovesAFinishedBook(logger) {
+    FinishedFixtures.setUp();
+    WindowFixtures.queue(36000, 2);
+    WindowFixtures.drain(WindowFixtures.start());
+    FinishedFixtures.download(FinishedFixtures.BOOK, 3);
+    DownloadWindow.setHours(FinishedFixtures.BOOK, 1);
+    var delegate = WindowFixtures.start();
+    var exchange = delegate.progressWorker;
+    exchange.respond(200, PodcastFixtures.remote(20000, 200, false));
+    exchange.respond(200, PodcastFixtures.remote(540, 200, true));
+    WindowFixtures.drain(delegate);
+    Test.assertMessage(!FinishedFixtures.held(FinishedFixtures.BOOK), "finished book removed");
+    Test.assertEqual(DownloadWindow.hours(FinishedFixtures.BOOK), 0);
+    Test.assertEqual(BookStore.firstHeld(WindowFixtures.BOOK), 111);
+    Test.assertEqual(BookStore.lastHeld(WindowFixtures.BOOK), 150);
+    FinishedFixtures.clear();
+    WindowFixtures.clear();
+    return true;
+}

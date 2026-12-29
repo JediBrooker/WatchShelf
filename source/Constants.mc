@@ -109,6 +109,7 @@ module Settings {
     const PROXY_NAME  = "absProxyHeader";  // e.g. "X-Client-Authentication"
     const PROXY_VALUE = "absProxySecret";  // the shared secret the proxy checks
     const SLEEP_MINUTES = "sleepMinutes";  // sleep timer, 0 = off (SleepTimer.mc)
+    const REMOVE_FINISHED = "removeFinishedBooks";  // Boolean (FinishedBooks.mc)
 }
 
 // Bump `current` whenever the stored data shape changes so stale caches reset.
@@ -155,5 +156,7 @@ module Versions {
     // b48 builds a many-file book's playlist in one pass and reads playback
     // progress facts from that playlist; no stored shape changes.
     // b49 restores foreground player art with the original per-book key.
-    const tag = "b49";
+    // b50 adds the finishedExempt and finishedRetry keys for removing finished
+    // books; no existing value changes shape.
+    const tag = "b50";
 }

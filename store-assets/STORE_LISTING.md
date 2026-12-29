@@ -1,8 +1,10 @@
-# WatchShelf b49 for the Connect IQ Store
+# WatchShelf b50 for the Connect IQ Store
 
-Use the four plain-text blocks below with `bin/WatchShelf-b49.iq`.
+Use the four plain-text blocks below with `bin/WatchShelf-b50.iq`.
 The sidecar with cover support is available as `ghcr.io/jedibrooker/watchshelf:latest`.
 The package and text are ready for review. Neither has been submitted to Garmin.
+
+Finished-book removal in b50 has been tested in the simulator only.
 
 Before submission, check phone setup and cover retrieval with an HTTPS sidecar,
 then disconnect the phone and play the book again. Compare track transitions
@@ -65,6 +67,12 @@ LISTEN OFFLINE
 - The player shows the time in the current part and your percentage through
   the whole book on the artist line.
 
+FINISHED BOOKS
+Turn on Remove finished books under Downloaded or in the phone settings to
+free up space. A book is deleted from the watch after Audiobookshelf confirms
+it is finished. Your history on the server is kept. Turn on Keep on watch in
+a book's menu to keep that book. This is off by default.
+
 COVER ART
 Update the sidecar and connect your phone. Select a new book to download
 or open an existing title in Play downloaded to fetch its cover. The watch
@@ -82,10 +90,20 @@ a sync while charging. Garmin controls when it runs. You can also choose
 Sync now without connecting the charger.
 ```
 
-## What's New - b49
+## What's New - b50
 
 ```
-WATCHSHELF b49
+WATCHSHELF b50
+
+- New: remove finished books from the watch automatically. Turn on Remove
+  finished books under Downloaded or in the phone settings. Books go only
+  after Audiobookshelf confirms they are finished, including books you
+  finished on another device. Books already finished go at the next sync.
+- Turn on Keep on watch in a book's menu to keep that book. A finished book
+  you download again stays until you finish it again.
+- Podcast episodes keep their own setting. Suggested by @lowgatelabs.
+
+NEW IN b49
 
 - Book covers are back on the player. Update the sidecar, connect your
   phone and select a title in Play downloaded. Up to three covers stay

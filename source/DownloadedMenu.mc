@@ -76,6 +76,10 @@ class DownloadedMenu extends WatchUi.Menu2 {
                 null, "conflicts", null));
         }
 
+        // Issue #122. Also in the phone settings, which a sideloaded app lacks.
+        addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.removeFinishedBooks),
+            PodcastMenus.enabledLabel(FinishedBooks.enabled()), "removefinished", null));
+
         // Optional reverse-proxy header (issue #41). Always offered, including
         // on a fresh install: someone whose proxy requires the header cannot
         // log in at all until it is set, so this must NOT be gated on
