@@ -145,6 +145,13 @@ Before submitting, verify setup, cover retrieval and offline playback on a watch
 The [track transition measurements](docs/playback-transitions.md) cover app
 processing time. The reported pause still needs a physical-watch comparison.
 
+For b50, `make package` built all 151 device/firmware variants from `99869fb`
+with SDK 9.2.0. The app ID, signing key and device set match b49, and every
+program carries the b50 tag. All 140 Monkey C tests passed on the `fenix847mm`,
+`fr255sm`, `venu445mm` and `fr645m` simulators, and all 62 sidecar tests passed.
+Finished-book removal has not been run on a physical watch. Use
+`bin/WatchShelf-b50.iq` with the [listing and changelog](store-assets/STORE_LISTING.md).
+
 b41 also passed all 45 Monkey C tests on the `fenix847mm` simulator and all
 18 sidecar tests (`npm test` in `sidecar/`). The text-only About row renders on
 that simulator. Confirm the startup-crash fix on the reported physical watch
