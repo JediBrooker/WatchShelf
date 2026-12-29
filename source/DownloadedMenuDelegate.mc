@@ -98,6 +98,13 @@ class DownloadedMenuDelegate extends WatchUi.Menu2InputDelegate {
             return;
         }
 
+        if ((id instanceof Toybox.Lang.String) && id.equals("removefinished")) {
+            var on = !FinishedBooks.enabled();
+            FinishedBooks.setEnabled(on);
+            item.setSubLabel(PodcastMenus.enabledLabel(on));
+            return;
+        }
+
         // "Proxy header" -> set/clear the optional reverse-proxy credential.
         // The row itself is handed over so its subtitle can be refreshed in
         // place when the flow saves.

@@ -5,4 +5,5 @@
     <property id="absProxyHeader" type="string"></property>
     <property id="absProxySecret" type="string"></property>
     <property id="sleepMinutes"   type="number">0</property>
+    <property id="removeFinishedBooks" type="boolean">false</property>
 </properties>
