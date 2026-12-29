@@ -119,3 +119,19 @@ function versionWipeKeepsProgressAndSubscriptions(logger) {
     PodcastFixtures.clear();
     return true;
 }
+
+// Listened offline on the watch, then further on the phone. The book is no
+// longer on the watch, but its newer server position must still win.
+(:test)
+function unsentProgressIsPulledBeforeItIsPushed(logger) {
+    PodcastFixtures.clear();
+    Progress.record(PodcastFixtures.MANUAL, 120, 100, false);
+    var exchange = new PodcastProgressHarness();
+    exchange.start(exchange.method(:done));
+    Test.assertEqual(exchange.pulls, 1);
+    exchange.respond(200, PodcastFixtures.remote(200, 200, false));
+    Test.assertEqual(exchange.pushes, 0);
+    Test.assertEqual(Progress.get(PodcastFixtures.MANUAL)[0], 200);
+    PodcastFixtures.clear();
+    return true;
+}
