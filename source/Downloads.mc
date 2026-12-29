@@ -282,6 +282,7 @@ module Downloads {
             "gen"    => gen
         });
 
+        if (!automatic) { FinishedBooks.noteDownload(itemId); }
         return null;
     }
 

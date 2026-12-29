@@ -90,6 +90,7 @@ module Settings {
     const PROXY_NAME  = "absProxyHeader";  // e.g. "X-Client-Authentication"
     const PROXY_VALUE = "absProxySecret";  // the shared secret the proxy checks
     const SLEEP_MINUTES = "sleepMinutes";  // sleep timer, 0 = off (SleepTimer.mc)
+    const REMOVE_FINISHED = "removeFinishedBooks";  // Boolean (FinishedBooks.mc)
 }
 
 // Bump `current` whenever the stored data shape changes so stale caches reset.

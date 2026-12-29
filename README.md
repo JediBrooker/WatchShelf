@@ -171,6 +171,18 @@ see it). WatchShelf appears under the watch's **Music / audio providers**. Open 
 username and password) → choose a library → **Continue listening / All books / By author / By series / By collection**
 → pick a book → its unlistened tail downloads in chunks.
 
+## Removing finished books
+
+**Downloaded → Remove finished books** (also in the phone settings) is **Off** by
+default. When it is on, a sync deletes a downloaded audiobook from the watch once
+Audiobookshelf confirms it is finished, whichever device you finished it on. Your
+history and finished status in Audiobookshelf are not changed.
+
+- Books that are already finished when you turn it on go at the next sync.
+- To protect one book, open it under **Play downloaded** and turn on **Keep on watch**.
+- A finished book you download again stays until you finish it again.
+- Podcast episodes are not affected; each show has its own setting (below).
+
 ## Podcasts
 
 Podcast libraries appear alongside audiobooks. Open a podcast library, choose
