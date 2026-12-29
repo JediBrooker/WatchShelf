@@ -5,8 +5,11 @@ self-hosted [Audiobookshelf](https://audiobookshelf.org) (ABS) server on a **Gar
 Tactix 8** (and other music-capable Garmin watches). Log in on the watch, browse your
 whole library, download a book, and listen offline — with two-way progress sync.
 
-> **Current source build `b49`** adds player covers and guided phone setup.
-> It also reduces the work at track changes. Physical-watch playback still
+> **Current source build `b50`** can remove finished audiobooks from the watch
+> (off by default). Tested in the simulator only, not on a physical watch.
+>
+> Build `b49` added player covers and guided phone setup.
+> It also reduced the work at track changes. Physical-watch playback still
 > needs testing. See the [transition measurements](docs/playback-transitions.md).
 >
 > Build `b45` — Deleting a book now removes it in batches and

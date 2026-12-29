@@ -132,5 +132,7 @@ module Versions {
     // b48 builds a many-file book's playlist in one pass and reads playback
     // progress facts from that playlist; no stored shape changes.
     // b49 restores foreground player art with the original per-book key.
-    const tag = "b49";
+    // b50 adds the finishedExempt and finishedRetry keys for removing finished
+    // books; no existing value changes shape.
+    const tag = "b50";
 }
