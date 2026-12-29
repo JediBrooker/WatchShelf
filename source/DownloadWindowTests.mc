@@ -152,6 +152,26 @@ function windowTurnedOffFetchesTheRest(logger) {
     return true;
 }
 
+// Rewound from 5 h to 4 h, and the sync stopped after 5 parts: 80-84 and
+// 100-119 are held. The whole book must include 85-99.
+(:test)
+function windowTurnedOffFillsAGap(logger) {
+    WindowFixtures.queue(36000, 2);
+    Progress.record(WindowFixtures.BOOK, 18000, 100, false);
+    WindowFixtures.drain(WindowFixtures.start());
+    Progress.record(WindowFixtures.BOOK, 14400, 200, false);
+    var delegate = WindowFixtures.start();
+    for (var i = 0; i < 5; ++i) { delegate.callback.invoke(200, new PodcastFakeAudio()); }
+    delegate.onStopSync();
+    DownloadWindow.setHours(WindowFixtures.BOOK, 0);
+    Test.assertMessage(Downloads.queue(WindowFixtures.BOOK, 100, WindowFixtures.files(36000), false) == null, "queued");
+    Test.assertEqual(WindowFixtures.job()["done"], 85);
+    WindowFixtures.drain(WindowFixtures.start());
+    Test.assertEqual(BookStore.count(WindowFixtures.BOOK), 120);
+    WindowFixtures.clear();
+    return true;
+}
+
 // The open job must not save one speed's audio among another's.
 (:test)
 function windowJobFollowsASpeedSwitch(logger) {

@@ -267,7 +267,7 @@ module Downloads {
         // One small job per book. `base` is the first GLOBAL chunk still needed
         // when the job was created; listened head chunks are never downloaded.
         // `done` is also GLOBAL, like BookStore's slots, so an interrupted
-        // download resumes after the highest chunk it holds. "gen" still
+        // download resumes at the first chunk it is missing. "gen" still
         // invalidates in-flight bytes from every superseded job.
         var done = BookStore.nextChunk(itemId);
         if (done < base) { done = base; }

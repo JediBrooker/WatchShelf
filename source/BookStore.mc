@@ -296,11 +296,11 @@ module BookStore {
         return countFor(itemId, SLOT_PRIMARY) + countFor(itemId, SLOT_ALT);
     }
 
-    // Global next chunk to fetch after the highest one held, or 0 when the
-    // active variant holds none. A download fills chunks in order from its
-    // job's base, so this is where an interrupted one carries on.
+    // First chunk missing after the lowest one held, or 0 when the active
+    // variant holds none. This is where an interrupted download carries on.
     function nextChunk(itemId) {
-        return lastHeld(itemId) + 1;
+        var first = firstHeld(itemId);
+        return (first < 0) ? 0 : nextEmpty(itemId, first);
     }
 
     // First chunk from k on that the active variant does not hold.
