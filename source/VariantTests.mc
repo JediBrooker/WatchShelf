@@ -14,13 +14,14 @@ function variantLegacyBookReadsAsPrimary(logger) {
     // still) no speed either. It must read as 1.0x on the primary slot, with
     // its pages at the ORIGINAL key - that is what makes this migration-free.
     Application.Storage.setValue("trk:" + B,
-        { "title" => "Old", "author" => "T", "durs" => [3600], "first" => 0 });
+        { "title" => "Old", "author" => "T", "durs" => [3600] });
+    BookStore.notePage(B, 0);
     Application.Storage.setValue("trkc:" + B + ":0", ["r0", "r1"]);
 
     Test.assertEqual(BookStore.activeSlot(B), BookStore.SLOT_PRIMARY);
     Test.assertEqual(BookStore.activeSpeed(B), 100);
     Test.assertEqual(BookStore.count(B), 2);
-    Test.assertEqual(BookStore.first(B), 0);
+    Test.assertEqual(BookStore.firstHeld(B), 0);
     Test.assertEqual(BookStore.pageKey(B, 0), "trkc:" + B + ":0");
 
     BookStore.deleteBook(B);
@@ -32,12 +33,13 @@ function variantLegacyBookReadsAsPrimary(logger) {
 function variantSwitchBackIsInstant(logger) {
     var B = "__ws_var_switch__";
     BookStore.deleteBook(B);
-    BookStore.ensureMeta(B, "Book", "T", [3600], 0, 100);
+    BookStore.ensureMeta(B, "Book", "T", [3600], 100);
+    BookStore.notePage(B, 0);
     Application.Storage.setValue("trkc:" + B + ":0", ["p0", "p1"]);   // 1.0x
 
     // Switch to 1.5x: the 1.0x encoding is parked, and the new slot is active
     // and empty, ready for its download.
-    var slot = BookStore.beginVariant(B, 150, 0, true);
+    var slot = BookStore.beginVariant(B, 150, true);
     Test.assertEqual(slot, BookStore.SLOT_ALT);
     Test.assertEqual(BookStore.activeSpeed(B), 150);
     Test.assertEqual(BookStore.count(B), 0);
@@ -69,9 +71,10 @@ function variantSwitchBackIsInstant(logger) {
 function variantParkedCopySurvivesTheOrphanSweep(logger) {
     var B = "__ws_var_sweep__";
     BookStore.deleteBook(B);
-    BookStore.ensureMeta(B, "Book", "T", [3600], 0, 100);
+    BookStore.ensureMeta(B, "Book", "T", [3600], 100);
+    BookStore.notePage(B, 0);
     Application.Storage.setValue("trkc:" + B + ":0", ["slow0", "slow1"]);
-    BookStore.beginVariant(B, 200, 0, true);
+    BookStore.beginVariant(B, 200, true);
     Application.Storage.setValue("trkc:" + B + ":a:0", ["fast0"]);
 
     var known = {};
@@ -90,13 +93,14 @@ function variantParkedCopySurvivesTheOrphanSweep(logger) {
 function variantReplaceWhenThereIsNoRoom(logger) {
     var B = "__ws_var_replace__";
     BookStore.deleteBook(B);
-    BookStore.ensureMeta(B, "Book", "T", [3600], 0, 100);
+    BookStore.ensureMeta(B, "Book", "T", [3600], 100);
+    BookStore.notePage(B, 0);
     Application.Storage.setValue("trkc:" + B + ":0", ["p0", "p1"]);
 
     // keepOther=false is what the caller passes when parking both would breach
     // Chunks.MAX_TOTAL: the old encoding is evicted and the SAME slot reused,
     // which is exactly the pre-variant behaviour.
-    var slot = BookStore.beginVariant(B, 150, 0, false);
+    var slot = BookStore.beginVariant(B, 150, false);
     Test.assertEqual(slot, BookStore.SLOT_PRIMARY);
     Test.assertEqual(BookStore.activeSpeed(B), 150);
     Test.assertEqual(BookStore.count(B), 0);
@@ -112,9 +116,10 @@ function variantReplaceWhenThereIsNoRoom(logger) {
 function variantDeleteRemovesBothAndCapCountsBoth(logger) {
     var B = "__ws_var_delete__";
     BookStore.deleteBook(B);
-    BookStore.ensureMeta(B, "Book", "T", [3600], 0, 100);
+    BookStore.ensureMeta(B, "Book", "T", [3600], 100);
+    BookStore.notePage(B, 0);
     Application.Storage.setValue("trkc:" + B + ":0", ["p0", "p1"]);
-    BookStore.beginVariant(B, 150, 0, true);
+    BookStore.beginVariant(B, 150, true);
     Application.Storage.setValue("trkc:" + B + ":a:0", ["a0", "a1", "a2"]);
 
     // The cap must see BOTH encodings - a parked variant is still cached audio,
@@ -140,12 +145,13 @@ function variantDeleteRemovesBothAndCapCountsBoth(logger) {
 function variantSameSpeedRedownloadReusesItsSlot(logger) {
     var B = "__ws_var_same__";
     BookStore.deleteBook(B);
-    BookStore.ensureMeta(B, "Book", "T", [3600], 0, 100);
+    BookStore.ensureMeta(B, "Book", "T", [3600], 100);
+    BookStore.notePage(B, 0);
     Application.Storage.setValue("trkc:" + B + ":0", ["p0"]);
-    BookStore.beginVariant(B, 150, 0, true);          // 1.0x parked, 1.5x active
+    BookStore.beginVariant(B, 150, true);          // 1.0x parked, 1.5x active
     Application.Storage.setValue("trkc:" + B + ":a:0", ["a0"]);
 
-    var slot = BookStore.beginVariant(B, 150, 0, true);   // retry 1.5x
+    var slot = BookStore.beginVariant(B, 150, true);   // retry 1.5x
     Test.assertEqual(slot, BookStore.SLOT_ALT);
     Test.assertMessage(BookStore.slotForSpeed(B, 100) >= 0, "1.0x must NOT be evicted");
 

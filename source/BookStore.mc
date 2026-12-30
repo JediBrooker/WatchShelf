@@ -7,7 +7,8 @@ using Toybox.System;
 // forced O(books) storage):
 //
 //   "trk:"  + itemId          => { "title" => str, "author" => str,
-//                                  "durs" => [num, ...], "first" => num }
+//                                  "durs" => [num, ...], "speed" => num,
+//                                  "pages" => [lowest, highest] }
 //   "trkc:" + itemId + ":" + p       => [ refId, ... ]  PRIMARY variant, page p
 //   "trkc:" + itemId + ":a:" + p     => [ refId, ... ]  ALTERNATE variant, page p
 //   "artIndex"                => up to three item ids, oldest first
@@ -18,20 +19,26 @@ using Toybox.System;
 // Even at 32bpp an 80px square fits the 32KB Storage value cap. The icon
 // keys are legacy and are still cleared on deletion.
 //
-// Chunks are stored as ARRAYS indexed LOCALLY from meta.first, in pages:
-//  - local position == global chunk index - first, so re-recording a chunk
-//    after a crash/resume
-//    OVERWRITES (and evicts the superseded cached item) instead of duplicating,
-//    and "first + count == next chunk to download" holds by construction.
-//  - `first` lets an in-progress ABS book omit its already-listened prefix
-//    WITHOUT null-padding page 0 (which made count wrong and made first>=256
-//    wholly unreachable because every reader stops at the first missing page).
-//  - pages keep every Storage value bounded (~11KB worst case at UUID-length
-//    refIds) - a single flat per-book value would cross the documented
-//    32KB-per-value cap on 33h+ books.
+// Chunks are stored in numbered SLOTS: global chunk k lives in page
+// k / PAGE_SIZE at index k % PAGE_SIZE, whatever chunk the download began at.
+//  - A slot holds the chunk's refId, or null when that chunk is not on the
+//    watch. A book can therefore hold any set of chunks - a tail from the
+//    listener's position, or one with gaps - and adding or removing one
+//    never moves another. Re-recording a chunk after a crash/resume
+//    OVERWRITES its slot (and evicts the superseded cached item) instead of
+//    duplicating.
+//  - A page with no chunks is not stored. Readers never stop at a missing
+//    page: they walk meta.pages, the range of pages the book has written, so
+//    a tail of a very long book costs only the pages it uses.
+//  - Saving a chunk rewrites its whole page, so pages stay small: 64 slots
+//    (~3.2 h) is ~3KB at UUID-length refIds, far under the documented
+//    32KB-per-value cap that a single flat per-book value would cross on
+//    33h+ books.
+//  - Never build anything per SLOT across a whole book: that is the
+//    O(chunks) allocation this layout exists to avoid.
 module BookStore {
 
-    const PAGE_SIZE = 256;
+    const PAGE_SIZE = 64;
 
     // Cover art pixel sizes (requested from the sidecar AND given to
     // makeImageRequest as :maxWidth/:maxHeight). Sized for the 32KB Storage
@@ -54,8 +61,8 @@ module BookStore {
     // variants existed reads correctly with no migration and no Versions bump
     // (which would have wiped every download).
     //
-    // Only the ACTIVE variant is visible to playback: count(), first(),
-    // saveChunk() and appendPlaylist() resolve it internally, so
+    // Only the ACTIVE variant is visible to playback: count(), firstHeld(),
+    // lastHeld(), saveChunk() and appendPlaylist() resolve it internally, so
     // every existing caller is unchanged. Exactly two places must span BOTH -
     // addRefIds(), or the end-of-sync orphan sweep evicts the parked copy the
     // moment it is no longer active, and deleteBook().
@@ -95,11 +102,11 @@ module BookStore {
     // Which slot already holds this speed, or -1. An empty slot never matches.
     function slotForSpeed(itemId, speed) {
         var want = PlaybackSpeed.normalize(speed);
-        if (countFor(itemId, SLOT_PRIMARY) > 0) {
+        if (firstHeldIn(itemId, SLOT_PRIMARY) >= 0) {
             var sp = slotSpeed(itemId, SLOT_PRIMARY);
             if ((sp != null) && (sp == want)) { return SLOT_PRIMARY; }
         }
-        if (countFor(itemId, SLOT_ALT) > 0) {
+        if (firstHeldIn(itemId, SLOT_ALT) >= 0) {
             var sa = slotSpeed(itemId, SLOT_ALT);
             if ((sa != null) && (sa == want)) { return SLOT_ALT; }
         }
@@ -112,34 +119,78 @@ module BookStore {
         return "arti:" + itemId;
     }
 
-    // Book metadata { "title", "author", "durs", "first", "speed" }, or null if
-    // nothing recorded yet. "author" and "first" may be absent/null on records
-    // written by older builds; an absent first means the legacy chunk 0.
+    // Book metadata { "title", "author", "durs", "speed" }, or null if
+    // nothing recorded yet. "author" may be absent/null.
     function get(itemId) {
         return Application.Storage.getValue(key(itemId));
     }
 
-    function ensureMeta(itemId, title, author, durs, firstChunk, speed) {
+    function ensureMeta(itemId, title, author, durs, speed) {
         if (get(itemId) == null) {
-            if (firstChunk == null) { firstChunk = 0; }
             Store.put(key(itemId),
                 { "title" => title, "author" => author, "durs" => durs,
-                  "first" => firstChunk, "speed" => PlaybackSpeed.normalize(speed) });
+                  "speed" => PlaybackSpeed.normalize(speed) });
         }
     }
 
-    // Global index of this book's first cached chunk. Legacy metadata predates
-    // tail-only downloads and therefore always begins at chunk 0.
-    function firstFor(itemId, slot) {
+    // [lowest, highest] page ever written for this book (either variant), or
+    // [0, -1] when none, so a `p = r[0] .. r[1]` loop walks nothing. Readers
+    // walk this range, not every page the book could have: a long podcast can
+    // have hundreds of thousands of possible pages while the watch holds one.
+    // It lives in the metadata, which is why deleteBook() drops that LAST.
+    function pageRange(itemId) {
         var meta = get(itemId);
-        if (meta == null) { return 0; }
-        if (slot == SLOT_ALT) {
-            return (meta["altFirst"] == null) ? 0 : meta["altFirst"];
-        }
-        return (meta["first"] == null) ? 0 : meta["first"];
+        if ((meta == null) || (meta["pages"] == null)) { return [0, -1]; }
+        return meta["pages"];
     }
-    function first(itemId) {
-        return firstFor(itemId, activeSlot(itemId));
+
+    // Widen the page range to include page p. Called BEFORE that page is
+    // written, so a crash between the two can only leave the range covering a
+    // missing page, never a written page outside it - whose refIds every
+    // reader would miss and the orphan sweep would evict. The range only
+    // grows; an emptied page left inside it costs one Storage read.
+    function notePage(itemId, p) {
+        var meta = get(itemId);
+        if (meta == null) { return; }
+        var r = meta["pages"];
+        if (r == null) { r = [p, p]; }
+        else if (p < r[0]) { r = [p, r[1]]; }
+        else if (p > r[1]) { r = [r[0], p]; }
+        else { return; }
+        meta["pages"] = r;
+        Store.put(key(itemId), meta);
+    }
+
+    // Lowest global chunk held by the active variant, or -1 when it holds
+    // none. One page in memory at a time, stopping at the first held slot.
+    function firstHeld(itemId) {
+        return firstHeldIn(itemId, activeSlot(itemId));
+    }
+    function firstHeldIn(itemId, slot) {
+        var r = pageRange(itemId);
+        for (var p = r[0]; p <= r[1]; ++p) {
+            var arr = Application.Storage.getValue(pageKeyFor(itemId, slot, p));
+            if (arr == null) { continue; }
+            for (var i = 0; i < arr.size(); ++i) {
+                if (arr[i] != null) { return p * PAGE_SIZE + i; }
+            }
+        }
+        return -1;
+    }
+
+    // Highest global chunk held by the active variant, or -1 when it holds
+    // none. Walks down from the last page.
+    function lastHeld(itemId) {
+        var slot = activeSlot(itemId);
+        var r = pageRange(itemId);
+        for (var p = r[1]; p >= r[0]; --p) {
+            var arr = Application.Storage.getValue(pageKeyFor(itemId, slot, p));
+            if (arr == null) { continue; }
+            for (var i = arr.size() - 1; i >= 0; --i) {
+                if (arr[i] != null) { return p * PAGE_SIZE + i; }
+            }
+        }
+        return -1;
     }
 
     // ---- cover art (best-effort, never load-bearing) -----------------------
@@ -219,17 +270,17 @@ module BookStore {
         dropArt(itemId);
     }
 
-    // Actual downloaded-chunk count for a book (0 if none). Pages are local to
-    // first(), so unlike the former null-padding idea this never counts omitted
-    // listened chunks as if they occupied cache space.
+    // Actual downloaded-chunk count for a book (0 if none): held slots only,
+    // so empty slots never count as if they occupied cache space.
     function countFor(itemId, slot) {
         var total = 0;
-        var p = 0;
-        while (true) {
+        var r = pageRange(itemId);
+        for (var p = r[0]; p <= r[1]; ++p) {
             var arr = Application.Storage.getValue(pageKeyFor(itemId, slot, p));
-            if (arr == null) { return total; }
-            total += arr.size();
-            p += 1;
+            if (arr == null) { continue; }
+            for (var i = 0; i < arr.size(); ++i) {
+                if (arr[i] != null) { total += 1; }
+            }
         }
         return total;
     }
@@ -245,24 +296,37 @@ module BookStore {
         return countFor(itemId, SLOT_PRIMARY) + countFor(itemId, SLOT_ALT);
     }
 
-    // Global next chunk to fetch for a contiguous cached suffix.
+    // First chunk missing after the lowest one held, or 0 when the active
+    // variant holds none. This is where an interrupted download carries on.
     function nextChunk(itemId) {
-        return first(itemId) + count(itemId);
+        var first = firstHeld(itemId);
+        return (first < 0) ? 0 : nextEmpty(itemId, first);
     }
 
-    // Record GLOBAL chunk k's cache refId. Only the local page relative to
-    // first() is read-modified-written, so the write stays small no matter how
-    // long the book is. If a refId is already recorded at k (crash-window
-    // re-download), the OLD
-    // cached item is evicted and the slot overwritten - no duplicates, ever.
-    function saveChunk(itemId, k, refId) {
-        var local = k - first(itemId);
-        if (local < 0) {
-            System.println("saveChunk before first: " + k.toString());
-            return;
+    // First chunk from k on that the active variant does not hold.
+    function nextEmpty(itemId, k) {
+        var slot = activeSlot(itemId);
+        while (true) {
+            var p = (k / PAGE_SIZE).toNumber();
+            var arr = Application.Storage.getValue(pageKeyFor(itemId, slot, p));
+            if (arr == null) { return k; }
+            for (var i = k - p * PAGE_SIZE; i < PAGE_SIZE; ++i) {
+                if ((i >= arr.size()) || (arr[i] == null)) { return p * PAGE_SIZE + i; }
+            }
+            k = (p + 1) * PAGE_SIZE;
         }
-        var p = (local / PAGE_SIZE).toNumber();
-        var idx = local - (p * PAGE_SIZE);
+    }
+
+    // Record GLOBAL chunk k's cache refId in its own slot. Only that slot's
+    // page is read-modified-written, so the write stays small no matter how
+    // long the book is or where k falls in it. If a refId is already recorded
+    // at k (crash-window re-download), the OLD cached item is evicted and the
+    // slot overwritten - no duplicates, ever.
+    function saveChunk(itemId, k, refId) {
+        if (k < 0) { return; }
+        var p = (k / PAGE_SIZE).toNumber();
+        var idx = k - (p * PAGE_SIZE);
+        notePage(itemId, p);
         var arr = Application.Storage.getValue(pageKey(itemId, p));
         if (arr == null) { arr = []; }
         if (idx < arr.size()) {
@@ -272,8 +336,7 @@ module BookStore {
             }
             arr[idx] = refId;
         } else {
-            // Defensive: pad any LOCAL gap (shouldn't occur - downloads are
-            // strictly in order) so position remains relative to first().
+            // Slots before idx on this page that were never filled stay null.
             while (arr.size() < idx) { arr.add(null); }
             arr.add(refId);
         }
@@ -281,12 +344,9 @@ module BookStore {
     }
 
     // Delete a book: evict every recorded chunk from the media cache, then
-    // drop its pages and metadata. One page in memory at a time. Pages are
-    // deleted in DESCENDING order: every reader (count/appendPlaylist/this probe)
-    // stops at the first missing page, so an interrupted delete must leave a
-    // contiguous 0..m prefix for its retry to find and finish - deleting
-    // ascending would strand pages >=1 forever (unreachable keys plus their
-    // cached media) the moment page 0 vanished.
+    // drop its pages and metadata. One page in memory at a time. The metadata
+    // goes LAST: pageRange() comes from it, so an interrupted delete still
+    // finds every page that is left when it is retried.
     function deleteBook(itemId) {
         dropSlot(itemId, SLOT_PRIMARY);
         dropSlot(itemId, SLOT_ALT);
@@ -294,57 +354,54 @@ module BookStore {
         dropArt(itemId);
     }
 
-    // Evict one variant: its cached audio, then its pages. Pages are deleted in
-    // DESCENDING order because every reader stops at the first missing page, so
-    // an interrupted delete must leave a contiguous 0..m prefix for its retry to
-    // find - deleting ascending would strand pages >=1 forever, along with their
-    // cached media. Leaves the book's metadata alone; callers that are removing
-    // the whole book clear it separately.
+    // Evict one variant: its cached audio, then its pages. Each page is
+    // evicted before it is deleted, so an interrupted drop leaves only pages
+    // whose refIds are all still recorded, for the retry to find. Leaves the
+    // book's metadata alone; callers that are removing the whole book clear
+    // it separately, after this.
     function dropSlot(itemId, slot) {
-        for (var p = lastPage(itemId, slot); p >= 0; --p) {
+        var r = pageRange(itemId);
+        for (var p = r[1]; p >= r[0]; --p) {
             var arr = Application.Storage.getValue(pageKeyFor(itemId, slot, p));
-            if (arr != null) {
-                for (var i = 0; i < arr.size(); ++i) { evict(arr[i]); }
-            }
+            if (arr == null) { continue; }
+            for (var i = 0; i < arr.size(); ++i) { evict(arr[i]); }
             Application.Storage.deleteValue(pageKeyFor(itemId, slot, p));
         }
     }
 
-    // Evict up to `budget` cached parts of a book being deleted and return how
-    // many records were consumed, 0 once nothing is left. Takes from the END:
-    // the parked speed first, then the highest page, shortening it in Storage
-    // after each batch. So a stop between batches leaves a contiguous 0..m
-    // prefix whose remaining refIds are all still recorded, and the next call
-    // carries on from there without stranding any cached audio.
-    function dropSome(itemId, budget) {
+    // Evict up to `budget` cached parts outside chunks from..to-1 (0, 0 keeps
+    // none) and return how many were evicted, 0 once none are left. Takes from
+    // the END: the parked speed first, then the highest page. The rest stay in
+    // their slots, so a stop between batches leaves every remaining refId
+    // recorded, and the next call carries on from there.
+    function dropSome(itemId, from, to, budget) {
         var used = 0;
         var slots = [SLOT_ALT, SLOT_PRIMARY];
-        for (var s = 0; (s < slots.size()) && (used < budget); ++s) {
-            var last = lastPage(itemId, slots[s]);
-            while ((last >= 0) && (used < budget)) {
-                var pageKey = pageKeyFor(itemId, slots[s], last);
+        var r = pageRange(itemId);
+        for (var s = 0; s < slots.size(); ++s) {
+            for (var p = r[1]; (p >= r[0]) && (used < budget); --p) {
+                var k = p * PAGE_SIZE;
+                if ((k >= from) && (k + PAGE_SIZE <= to)) { continue; }
+                var pageKey = pageKeyFor(itemId, slots[s], p);
                 var arr = Application.Storage.getValue(pageKey);
-                var take = budget - used;
-                if (take > arr.size()) { take = arr.size(); }
-                for (var i = arr.size() - take; i < arr.size(); ++i) { evict(arr[i]); }
-                used += take;
-                if (take == arr.size()) {
-                    Application.Storage.deleteValue(pageKey);
-                    last -= 1;
-                } else {
-                    Store.put(pageKey, arr.slice(0, arr.size() - take));
+                if (arr == null) { continue; }
+                var before = used;
+                var kept = false;
+                for (var i = arr.size() - 1; i >= 0; --i) {
+                    if (arr[i] == null) { continue; }
+                    if (((k + i < from) || (k + i >= to)) && (used < budget)) {
+                        evict(arr[i]);
+                        arr[i] = null;
+                        used += 1;
+                    } else {
+                        kept = true;
+                    }
                 }
+                if (!kept) { Application.Storage.deleteValue(pageKey); }
+                else if (used > before) { Store.put(pageKey, arr); }
             }
         }
         return used;
-    }
-
-    function lastPage(itemId, slot) {
-        var last = -1;
-        while (Application.Storage.getValue(pageKeyFor(itemId, slot, last + 1)) != null) {
-            last += 1;
-        }
-        return last;
     }
 
     // One unrecognised id must not abort a delete. Media.deleteCachedItem
@@ -385,7 +442,7 @@ module BookStore {
     // slot so switching back to it later is instant; false evicts it, which is
     // what happens when keeping it would breach Chunks.MAX_TOTAL.
     // Returns the slot now being filled.
-    function beginVariant(itemId, speed, firstChunk, keepOther) {
+    function beginVariant(itemId, speed, keepOther) {
         var want = PlaybackSpeed.normalize(speed);
         var active = activeSlot(itemId);
         var target = active;
@@ -402,10 +459,8 @@ module BookStore {
         if (meta != null) {
             if (target == SLOT_ALT) {
                 meta["alt"] = want;
-                meta["altFirst"] = firstChunk;
             } else {
                 meta["speed"] = want;
-                meta["first"] = firstChunk;
             }
             meta["active"] = target;
             Store.put(key(itemId), meta);
@@ -448,23 +503,22 @@ module BookStore {
     }
 
     function addSlotRefIds(itemId, slot, out) {
-        var p = 0;
-        while (true) {
+        var r = pageRange(itemId);
+        for (var p = r[0]; p <= r[1]; ++p) {
             var arr = Application.Storage.getValue(pageKeyFor(itemId, slot, p));
-            if (arr == null) { return; }
+            if (arr == null) { continue; }
             for (var i = 0; i < arr.size(); ++i) {
                 if (arr[i] != null) { out[arr[i]] = true; }
             }
-            p += 1;
         }
     }
 
-    // Append one book's recorded refs, in their download order, to the
-    // playlist's parallel arrays: refId, `order`, book-absolute start seconds,
-    // playable span and global chunk index. `order` is the caller-supplied
-    // position of this book (its BOOK_INDEX slot), a NUMBER. Never order books
-    // by title string: Monkey C String does not support relational operators
-    // at runtime (throws UnexpectedTypeException; compiles silently at
+    // Append one book's recorded refs, in chunk order, to the playlist's
+    // parallel arrays: refId, `order`, book-absolute start seconds, playable
+    // span and global chunk index. `order` is the caller-supplied position of
+    // this book (its BOOK_INDEX slot), a NUMBER. Never order books by title
+    // string: Monkey C String does not support relational operators at
+    // runtime (throws UnexpectedTypeException; compiles silently at
     // typecheck=0), and equal titles would interleave two books chunk-by-chunk.
     function appendPlaylist(itemId, order, playlist, orders, startsOut, spansOut, globalsOut) {
         var meta = get(itemId);
@@ -474,14 +528,13 @@ module BookStore {
         // Chunks.at() per part costs parts x files and trips the watchdog on a
         // book split into many files (issue #114).
         var cursor = new Chunks.Cursor(meta["durs"]);
-        var firstChunk = first(itemId);
-        var local = 0;
-        var p = 0;
-        while (true) {
-            var arr = Application.Storage.getValue(pageKey(itemId, p));
-            if (arr == null) { break; }
+        var slot = activeSlot(itemId);
+        var r = pageRange(itemId);
+        for (var p = r[0]; p <= r[1]; ++p) {
+            var arr = Application.Storage.getValue(pageKeyFor(itemId, slot, p));
+            if (arr == null) { continue; }
             for (var i = 0; i < arr.size(); ++i) {
-                var k = firstChunk + local;
+                var k = p * PAGE_SIZE + i;
                 if ((arr[i] != null) && cursor.seek(k)) {
                     playlist.add(arr[i]);
                     orders.add(order);
@@ -489,9 +542,7 @@ module BookStore {
                     spansOut.add(cursor.span);
                     globalsOut.add(k);
                 }
-                local += 1;
             }
-            p += 1;
         }
     }
 }

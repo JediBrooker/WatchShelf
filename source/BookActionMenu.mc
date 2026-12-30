@@ -24,7 +24,7 @@ class BookActionMenu extends WatchUi.Menu2 {
         }
         // Tail-only downloads cannot literally start at 0. Name the action for
         // what the player can do: begin at the earliest downloaded part.
-        var startLabel = (BookStore.first(itemId) > 0)
+        var startLabel = (BookStore.firstHeld(itemId) > 0)
             ? Rez.Strings.playFromDownloadedStart : Rez.Strings.playFromStart;
         addItem(new WatchUi.MenuItem(WatchUi.loadResource(startLabel), null, "start", null));
         // Playback speed lives HERE, on a book you already have, rather than
@@ -35,6 +35,8 @@ class BookActionMenu extends WatchUi.Menu2 {
         // back to it instant. See BookStore's variant layer.
         addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.playbackSpeed),
             PlaybackSpeed.label(BookStore.activeSpeed(itemId)), "speed", null));
+        addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.downloadAhead),
+            DownloadWindow.label(DownloadWindow.hours(itemId)), "ahead", null));
         // Global, not per-book: it is about tonight, not about this book.
         addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.sleepTimer),
             SleepTimer.label(SleepTimer.minutes()), "sleep", null));
@@ -98,7 +100,7 @@ class BookSpeedChoiceDelegate extends WatchUi.Menu2InputDelegate {
 
         // Held in the other slot: instant, no download. This is the whole
         // point of parking the previous encoding.
-        if (BookStore.switchTo(mItemId, speed)) {
+        if (Downloads.switchSpeed(mItemId, speed)) {
             Notify.flash(Rez.Strings.speedSwitched);
             return;
         }
@@ -161,7 +163,7 @@ class SpeedFetchConfirmDelegate extends WatchUi.ConfirmationDelegate {
             // Reuses the ordinary download path, which already resolves the
             // file list, the resume cursor and every cap - it just carries a
             // different speed.
-            new BookDownload(mItemId).start(mSpeed);
+            new BookDownload(mItemId).start(mSpeed, DownloadWindow.hours(mItemId));
         }
         return true;
     }
@@ -182,6 +184,13 @@ class BookActionMenuDelegate extends WatchUi.Menu2InputDelegate {
         if ((id instanceof Toybox.Lang.String) && id.equals("speed")) {
             WatchUi.pushView(new BookSpeedChoiceMenu(mItemId),
                 new BookSpeedChoiceDelegate(mItemId), WatchUi.SLIDE_LEFT);
+            return;
+        }
+
+        if ((id instanceof Toybox.Lang.String) && id.equals("ahead")) {
+            WatchUi.pushView(new DownloadAheadMenu(mItemId),
+                new DownloadAheadDelegate(new BookDownload(mItemId), BookStore.activeSpeed(mItemId)),
+                WatchUi.SLIDE_LEFT);
             return;
         }
 

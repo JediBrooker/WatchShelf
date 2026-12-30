@@ -1,4 +1,5 @@
 using Toybox.Application;
+using Toybox.Media;
 using Toybox.Test;
 using Toybox.WatchUi;
 
@@ -26,18 +27,21 @@ function longBookPlaylistBuilds(logger) {
     // Lay the book down exactly as SyncDelegate would: metadata, then refIds
     // paged at PAGE_SIZE, then the index entry.
     Application.Storage.setValue("trk:" + item,
-        { "title" => "Long Book", "author" => "Tester", "durs" => durs,
-          "first" => 0, "speed" => 100 });
+        { "title" => "Long Book", "author" => "Tester", "durs" => durs, "speed" => 100 });
     var page = [];
     var p = 0;
     for (var k = 0; k < total; ++k) {
         page.add("ref" + k.toString());
-        if (page.size() == 256) {
+        if (page.size() == BookStore.PAGE_SIZE) {
+            BookStore.notePage(item, p);
             Application.Storage.setValue("trkc:" + item + ":" + p, page);
             page = []; p += 1;
         }
     }
-    if (page.size() > 0) { Application.Storage.setValue("trkc:" + item + ":" + p, page); }
+    if (page.size() > 0) {
+        BookStore.notePage(item, p);
+        Application.Storage.setValue("trkc:" + item + ":" + p, page);
+    }
     Application.Storage.setValue(Store.BOOK_INDEX, [item]);
 
     // The call that used to be killed by the watchdog.
@@ -47,7 +51,7 @@ function longBookPlaylistBuilds(logger) {
     // Order is what the removed sort used to guarantee; it now comes from the
     // page/slot layout, so prove it really is ascending by book position.
     Test.assertEqual(it.startAt(0), 0);
-    Test.assertEqual(it.startAt(1), Chunks.FIRST);
+    Test.assertEqual(it.startAt(1), Chunks.LEN);
     Test.assertMessage(it.startAt(total - 1) > it.startAt(total - 2), "ends ascending");
     var starts = Chunks.starts(durs);
     Test.assertEqual(it.startAt(total - 1), starts[total - 1]);
@@ -76,7 +80,7 @@ function progressLookupReadsThePlaylist(logger) {
     // Lay the book down as SyncDelegate would (it fits in one page).
     Application.Storage.setValue("trk:" + item,
         { "title" => "Test Book", "author" => "Tester", "durs" => durs,
-          "first" => 0, "speed" => 100 });
+          "speed" => 100, "pages" => [0, 0] });
     var refs = [];
     for (var k = 0; k < total; ++k) { refs.add("ref" + k.toString()); }
     Application.Storage.setValue("trkc:" + item + ":0", refs);
@@ -111,7 +115,7 @@ function progressLookupReadsThePlaylist(logger) {
 // the file list from the top, so the build cost parts x files. A one-file book
 // (the fixture above) never shows it: at() stops at file 0. These are the 78
 // per-file durations from the report, truncated to whole seconds exactly as
-// Downloads.queue stores them: 8.4 hours, 207 parts.
+// Downloads.queue stores them: 8.4 hours, 206 parts.
 // ---------------------------------------------------------------------------
 (:test)
 function manyFileBookPlaylistBuilds(logger) {
@@ -124,14 +128,10 @@ function manyFileBookPlaylistBuilds(logger) {
         720, 495, 164, 564, 88, 445, 520, 474, 441];
     var total = Chunks.total(durs);
     Test.assertEqual(durs.size(), 78);
-    Test.assertEqual(total, 207);
+    Test.assertEqual(total, 206);
 
-    Application.Storage.setValue("trk:" + item,
-        { "title" => "Many Files", "author" => "Tester", "durs" => durs,
-          "first" => 0, "speed" => 100 });
-    var page = [];
-    for (var k = 0; k < total; ++k) { page.add("ref" + k.toString()); }
-    Application.Storage.setValue("trkc:" + item + ":0", page);
+    BookStore.ensureMeta(item, "Many Files", "Tester", durs, 100);
+    for (var k = 0; k < total; ++k) { BookStore.saveChunk(item, k, "ref" + k.toString()); }
     Application.Storage.setValue(Store.BOOK_INDEX, [item]);
 
     // Opening the book builds the playlist (ContentDelegate -> ContentIterator).
@@ -169,8 +169,7 @@ function manyFileBookPlaylistBuilds(logger) {
     Test.assertMessage(lookupSteps <= durs.size(),
         "playback lookups walked the file list " + lookupSteps + " steps for 78 files");
 
-    Application.Storage.deleteValue("trkc:" + item + ":0");
-    Application.Storage.deleteValue("trk:" + item);
+    BookStore.deleteBook(item);
     Application.Storage.deleteValue(Store.BOOK_INDEX);
     SleepTimer.deadline = null;
     SleepTimer.sessionMinutes = null;
@@ -252,7 +251,7 @@ function playbackSpeedRoundTrips(logger) {
     var item = "__watchshelf_speed__";
     Application.Storage.deleteValue("trk:" + item);
 
-    BookStore.ensureMeta(item, "Speedy", "Tester", [3600], 0, 150);
+    BookStore.ensureMeta(item, "Speedy", "Tester", [3600], 150);
     Test.assertEqual(BookStore.get(item)["speed"], 150);
 
     // A book recorded before b37 has no speed key and must read as 1.0x, so
@@ -279,14 +278,48 @@ function playbackCallbacksAroundCursor(logger) {
     DeleteFixtures.downloaded(id, 300, 0);
     var it = new ContentIterator({ "item" => id, "mode" => "start" });
     it.positionAtBook(0, 15 + 255 * 180);
-    Test.assertEqual(it.indexOf("__ws_del_ref_1_0"), 256);
-    Test.assertEqual(it.indexOf("__ws_del_ref_0_255"), 255);
-    Test.assertEqual(it.indexOf("__ws_del_ref_1_1"), 257);
+    Test.assertEqual(it.indexOf("__ws_del_ref_4_0"), 256);
+    Test.assertEqual(it.indexOf("__ws_del_ref_3_63"), 255);
+    Test.assertEqual(it.indexOf("__ws_del_ref_4_1"), 257);
     Test.assertEqual(it.indexOf("__ws_del_ref_0_3"), 3);
     Test.assertEqual(it.indexOf("missing"), -1);
     it.positionAtBook(0, 300 * 180);
-    Test.assertEqual(it.indexOf("__ws_del_ref_1_43"), 299);
+    Test.assertEqual(it.indexOf("__ws_del_ref_4_43"), 299);
     Test.assertEqual(it.indexOf("missing"), -1);
     DeleteFixtures.clear();
+    return true;
+}
+
+// Running out of parts keeps the place. Any other reset, also one after the
+// book was finished, starts the playlist over.
+(:test)
+function resetAfterTheLastPartKeepsThePlace(logger) {
+    DeleteFixtures.clear();
+    var id = DeleteFixtures.BOOK;
+    DeleteFixtures.downloaded(id, 10, 0);
+    var delegate = new ContentDelegate({ "item" => id, "mode" => "start" });
+    delegate.getContentIterator().positionAtBook(0, 5 * 180);
+    Test.assertEqual(delegate.resetContentIterator().index(), 0);
+
+    var last = 9 * 180;
+    Progress.record(id, last + 60, 1000, false);
+    delegate.getContentIterator().positionAtBook(0, last);
+    delegate.getContentIterator().next();
+    Test.assertEqual(delegate.getContentIterator().index(), 10);
+    Test.assertEqual(delegate.resetContentIterator().index(), 9);
+
+    // The replay writes nothing until it passes the saved position.
+    delegate.syncProgress("__ws_del_ref_0_9", Media.SONG_EVENT_PAUSE, 15);
+    Test.assertEqual(Progress.get(id)[0], last + 60);
+    delegate.syncProgress("__ws_del_ref_0_9", Media.SONG_EVENT_PAUSE, 90);
+    Test.assertEqual(Progress.get(id)[0], last + 90);
+
+    delegate.syncProgress("__ws_del_ref_0_9", Media.SONG_EVENT_COMPLETE, -1);
+    Test.assertMessage(Progress.isFinished(id), "the final part finishes the book");
+    Test.assertEqual(delegate.resetContentIterator().index(), 0);
+
+    DeleteFixtures.clear();
+    SleepTimer.deadline = null;
+    SleepTimer.sessionMinutes = null;
     return true;
 }

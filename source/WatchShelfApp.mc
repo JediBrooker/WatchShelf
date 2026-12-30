@@ -7,26 +7,12 @@ using Toybox.Media;
 class WatchShelfApp extends Application.AudioContentProviderApp {
 
     function initialize() {
-        // Reset caches if the stored data shape changed between versions -
-        // but carry the login (server/token) across: it isn't shape-versioned
-        // data, and clearValues() would otherwise silently log the user out
-        // on every upgrade.
+        // Reset caches if the stored data shape changed between versions, but
+        // keep what the user cannot get back (see Store.wipeDownloads).
         var version = Application.Storage.getValue(Store.APP_VERSION);
         if (version != Versions.current) {
-            var server = Application.Storage.getValue(Store.SERVER);
-            var token = Application.Storage.getValue(Store.TOKEN);
-            // The proxy header rides along with the login for the same reason,
-            // and more urgently: without it a user behind a reverse proxy
-            // cannot reach the sidecar AT ALL, so dropping it on a version bump
-            // would lock them out with no way back in from the watch.
-            var proxyName = Application.Storage.getValue(Store.PROXY_NAME);
-            var proxyValue = Application.Storage.getValue(Store.PROXY_VALUE);
-            Application.Storage.clearValues();
+            Store.wipeDownloads();
             Media.resetContentCache();
-            if (server != null) { Store.put(Store.SERVER, server); }
-            if (token != null) { Store.put(Store.TOKEN, token); }
-            if (proxyName != null) { Store.put(Store.PROXY_NAME, proxyName); }
-            if (proxyValue != null) { Store.put(Store.PROXY_VALUE, proxyValue); }
             Store.put(Store.APP_VERSION, Versions.current);
         }
         // NOTE: MonkeyMusic hardcoded a fake auth token here. WatchShelf does NOT:

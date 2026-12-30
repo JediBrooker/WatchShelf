@@ -75,6 +75,10 @@
          cuts anything past ~16 characters. Confirm downloads what fits. -->
     <string id="confirmNoRoom">Needs ~$1$ MB.\n$2$ MB left.</string>
 
+    <!-- hours of each book to keep on the watch, see DownloadWindow.mc -->
+    <string id="downloadAhead">Download ahead</string>
+    <string id="wholeBook">Whole book</string>
+
     <!-- sleep timer (issue #77), see SleepTimer.mc -->
     <string id="sleepTimer">Sleep timer</string>
     <string id="sleepOff">Off</string>

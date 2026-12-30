@@ -170,7 +170,7 @@ module Downloads {
             // wipe; a different speed does not - the same audio is simply wanted
             // at a different tempo, and the existing encoding is still perfectly
             // good for the speed it was made at.
-            var hardDrift = (forceFull && (BookStore.first(itemId) > 0))
+            var hardDrift = (forceFull && (BookStore.firstHeld(itemId) > 0))
                 || !Chunks.same(meta["durs"], durs)
                 || (!inBookIndex(itemId) && !containsId(JobStore.list(), itemId));
             var speedDrift = (BookStore.activeSpeed(itemId) != speed);
@@ -178,13 +178,13 @@ module Downloads {
             speedOnly = speedDrift && !hardDrift;
         }
 
-        // Preserve the original suffix base whenever this is an interrupted
-        // download. Changing it underneath already-local pages would reinterpret
-        // every cached refId as a different absolute chunk. Only a genuinely new
-        // (or drift-wiped) book derives its first required chunk from progress.
+        // An interrupted download keeps its original base: the earliest chunk
+        // it already holds. Only a genuinely new (or drift-wiped) book derives
+        // its first required chunk from progress.
         var base = 0;
-        if (!drifted && (meta != null)) {
-            base = BookStore.first(itemId);
+        var held = (!drifted && (meta != null)) ? BookStore.firstHeld(itemId) : -1;
+        if (held >= 0) {
+            base = held;
         } else if (!drifted && (oldJob != null) && (oldJob["base"] != null)) {
             base = oldJob["base"];
         } else {
@@ -194,18 +194,20 @@ module Downloads {
         if (base >= expected) {
             return Rez.Strings.nothingToDownload;
         }
-        var planned = expected - base;
 
         // Re-selecting an already-fully-downloaded book must not silently queue
         // a full re-download - tell the user it's already there instead. A
-        // drifted book is never "already there": its data is scheduled to go.
-        if (!drifted && (BookStore.count(itemId) >= planned)) {
+        // drifted book is never "already there": its data is scheduled to go. Nor
+        // is one kept to a window, which needs its job to fetch later parts.
+        if (!drifted && (oldJob == null) && (DownloadWindow.hours(itemId) == 0)
+            && (BookStore.count(itemId) >= expected - base)) {
             return Rez.Strings.alreadyDownloaded;
         }
 
         // Total-chunk cap: playback builds O(total chunks) structures inside
         // the 512KB audioContentProvider ceiling, so the watch-wide total
         // (downloaded + queued, all books) is bounded - see Chunks.MAX_TOTAL.
+        var planned = DownloadWindow.planned(itemId, durs, base);
         if (plannedChunks(itemId) + planned + (!drifted ? (BookStore.totalChunks(itemId) - BookStore.count(itemId)) : 0) > Chunks.MAX_TOTAL) {
             return Rez.Strings.downloadsFull;
         }
@@ -240,7 +242,7 @@ module Downloads {
                 // exactly the old behaviour rather than failing the download.
                 var keep = (plannedChunks(itemId) + planned + BookStore.count(itemId))
                     <= Chunks.MAX_TOTAL;
-                BookStore.beginVariant(itemId, speed, base, keep);
+                BookStore.beginVariant(itemId, speed, keep);
                 // NOT un-indexed: the book still exists and, when kept, still
                 // has real playable audio in the other slot.
             } else {
@@ -264,11 +266,11 @@ module Downloads {
 
         // One small job per book. `base` is the first GLOBAL chunk still needed
         // when the job was created; listened head chunks are never downloaded.
-        // `done` is also GLOBAL, while BookStore pages are local to meta.first.
-        // An interrupted suffix therefore resumes at first+count without sparse
-        // pages or null placeholders. "gen" still invalidates in-flight bytes
-        // from every superseded job.
-        var done = (!drifted && (meta != null)) ? BookStore.nextChunk(itemId) : base;
+        // `done` is also GLOBAL, like BookStore's slots, so an interrupted
+        // download resumes at the first chunk it is missing. "gen" still
+        // invalidates in-flight bytes from every superseded job.
+        var done = BookStore.nextChunk(itemId);
+        if (done < base) { done = base; }
         JobStore.put(itemId, {
             "inos"   => inos,
             "durs"   => durs,
@@ -284,6 +286,24 @@ module Downloads {
 
         if (!automatic) { FinishedBooks.noteDownload(itemId); }
         return null;
+    }
+
+    // Play a speed the watch already holds. A job still open for the book moves
+    // to that speed too: its chunks are saved into whichever speed is active.
+    function switchSpeed(itemId, speed) {
+        if (!BookStore.switchTo(itemId, speed)) { return false; }
+        var job = JobStore.get(itemId);
+        if (job != null) {
+            job["speed"] = speed;
+            job["done"] = BookStore.nextChunk(itemId);
+            job["gen"] = JobStore.nextGeneration();
+            JobStore.put(itemId, job);
+            // Already complete at this speed, and no window that needs the job.
+            if ((DownloadWindow.hours(itemId) == 0) && (DownloadWindow.left(itemId, job) <= 0)) {
+                JobStore.remove(itemId);
+            }
+        }
+        return true;
     }
 
     // Long composite podcast IDs can fill a 32KB index before 1,500 audio
@@ -345,9 +365,10 @@ module Downloads {
             var job = JobStore.get(jobIds[i]);
             if (job != null) {
                 var base = (job["base"] != null) ? job["base"] : 0;
-                var planned = Chunks.total(job["durs"]) - base;
-                if (planned > 0) { total += planned; }
-                total += BookStore.totalChunks(jobIds[i]) - BookStore.count(jobIds[i]);
+                var planned = DownloadWindow.planned(jobIds[i], job["durs"], base);
+                var held = BookStore.count(jobIds[i]);
+                total += (planned > held) ? planned : held;
+                total += BookStore.totalChunks(jobIds[i]) - held;
             }
         }
 

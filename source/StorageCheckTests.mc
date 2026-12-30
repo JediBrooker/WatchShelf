@@ -53,23 +53,24 @@ function storageRemainingFollowsProgressAndResume(logger) {
     StorageFixtures.clear();
     var id = StorageFixtures.BOOK;
     Test.assertEqual(StorageCheck.remainingFor(id, 100, StorageFixtures.files(null, null)), 36000);
-    // Halfway: the download starts at the part holding 18000 s (17835 s).
+    // Halfway: the download starts at the part holding 18000 s, which begins
+    // exactly there (part 100).
     var half = PodcastFixtures.remote(18000, 100, false);
-    Test.assertEqual(StorageCheck.remainingFor(id, 100, StorageFixtures.files(half, null)), 18165);
+    Test.assertEqual(StorageCheck.remainingFor(id, 100, StorageFixtures.files(half, null)), 18000);
     // Finished: a reread downloads the whole book.
     var done = PodcastFixtures.remote(36000, 100, true);
     Test.assertEqual(StorageCheck.remainingFor(id, 100, StorageFixtures.files(done, null)), 36000);
-    // A newer local position beats an older server one (part from 29895 s).
+    // A newer local position beats an older server one (part from 29880 s).
     Progress.record(id, 30000, 200, false);
-    Test.assertEqual(StorageCheck.remainingFor(id, 100, StorageFixtures.files(half, null)), 6105);
+    Test.assertEqual(StorageCheck.remainingFor(id, 100, StorageFixtures.files(half, null)), 6120);
     Progress.remove(id);
 
     // Interrupted download at the same speed resumes after its two cached parts.
-    BookStore.ensureMeta(id, "Long", "A", [36000], 0, 100);
+    BookStore.ensureMeta(id, "Long", "A", [36000], 100);
     BookStore.saveChunk(id, 0, "__storage_ref0__");
     BookStore.saveChunk(id, 1, "__storage_ref1__");
     var resumed = StorageCheck.remainingFor(id, 100, StorageFixtures.files(null, null));
-    Test.assertMessage(resumed == 35805, "resume: " + resumed + " next=" + BookStore.nextChunk(id)
+    Test.assertMessage(resumed == 35640, "resume: " + resumed + " next=" + BookStore.nextChunk(id)
         + " speed=" + BookStore.activeSpeed(id) + " meta=" + BookStore.get(id));
     // Another speed is a new encoding of the whole book.
     Test.assertEqual(StorageCheck.remainingFor(id, 150, StorageFixtures.files(null, null)), 36000);
@@ -110,8 +111,8 @@ function storagePendingCountsOtherQueuedBooks(logger) {
     StorageFixtures.clear();
     var before = StorageCheck.pendingBytes(StorageFixtures.BOOK, 96);
     SyncResumeFixtures.queueManual();
-    // The 300 s manual fixture at 1.0x and 96 kbps.
-    Test.assertEqual(StorageCheck.pendingBytes(StorageFixtures.BOOK, 96) - before, 3672000l);
+    // The 500 s manual fixture at 1.0x and 96 kbps.
+    Test.assertEqual(StorageCheck.pendingBytes(StorageFixtures.BOOK, 96) - before, 6120000l);
     // A book never counts against itself.
     Test.assertEqual(StorageCheck.pendingBytes(PodcastFixtures.MANUAL, 96), before);
     StorageFixtures.clear();

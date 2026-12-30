@@ -70,6 +70,12 @@ class ProgressSync {
         try {
             var index = Application.Storage.getValue(Store.BOOK_INDEX);
             if (index == null) { index = []; }
+            // The push is a blind write, so unsent progress of a book that is
+            // not on the watch (after a version wipe) needs the pull as well.
+            var dirty = Progress.dirtyIds();
+            for (var i = 0; i < dirty.size(); ++i) {
+                if (!Downloads.containsId(index, dirty[i])) { index.add(dirty[i]); }
+            }
             mPulls = index;
             var pending = PodcastRetention.pending();
             if (pending != null) {

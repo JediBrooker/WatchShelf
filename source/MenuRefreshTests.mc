@@ -73,7 +73,7 @@ function playMenuRefreshesTheSyncedPercentage(logger) {
     var menu = new PlayMenu();
     var at = menu.findItemById(DeleteFixtures.BOOK);
     var before = menu.getItem(at).getSubLabel();
-    DeleteFixtures.writePages(DeleteFixtures.BOOK, BookStore.SLOT_PRIMARY, 3);
+    DeleteFixtures.writePages(DeleteFixtures.BOOK, BookStore.SLOT_PRIMARY, 1);
     menu.onShow();
     Test.assertMessage(!menu.getItem(at).getSubLabel().equals(before), "percentage moved");
     DeleteFixtures.clear();

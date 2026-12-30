@@ -30,6 +30,24 @@ module Store {
         }
     }
 
+    // Clear everything a version change invalidates: downloads, queued jobs and
+    // podcast ownership of episodes that are no longer on the watch. The login,
+    // proxy header, listening progress (it may not have reached ABS yet), podcast
+    // subscriptions and "Keep on watch" books are not shape-versioned, so they
+    // are carried across.
+    function wipeDownloads() {
+        var keys = [SERVER, TOKEN, PROXY_NAME, PROXY_VALUE, PROGRESS, FinishedBooks.EXEMPT,
+            PodcastSettings.INDEX, PodcastSettings.SCOPE, PodcastSettings.EPOCH];
+        var shows = PodcastSettings.rawList();
+        for (var i = 0; i < shows.size(); ++i) { keys.add(PodcastSettings.key(shows[i])); }
+        var values = [];
+        for (var i = 0; i < keys.size(); ++i) { values.add(Application.Storage.getValue(keys[i])); }
+        Application.Storage.clearValues();
+        for (var i = 0; i < keys.size(); ++i) {
+            if (values[i] != null) { put(keys[i], values[i]); }
+        }
+    }
+
     // Queued download jobs live in JobStore (one job per key + a small
     // index) - O(files) inos/durs arrays per job must not share one value.
     // ALWAYS read queue state fresh per event, never held across events: a
@@ -77,6 +95,8 @@ module Store {
     // sync" (see LastSync in SyncDelegate.mc). One small dictionary of numbers,
     // replaced by each run and never grown by it - O(1) like the two above.
     const LAST_SYNC       = "lastSync";
+    // { itemId => hours to keep ahead }, for books that have it set (DownloadWindow.mc).
+    const AHEAD_HOURS     = "aheadHours";
 }
 
 // ---------------------------------------------------------------------------
@@ -99,13 +119,18 @@ module Versions {
         V1 = 0,
         V2 = 1,  // per-chunk SYNC_LIST/TRACKS dicts -> per-book jobs + BookStore
         V3 = 2,  // single SYNC_JOBS dict -> JobStore (one job per key + index)
-        V4 = 3   // chunk format ADTS -> real M4A container (the native player
+        V4 = 3,  // chunk format ADTS -> real M4A container (the native player
                  // derives track duration by parsing the cached file; raw ADTS
                  // has none, so no time indicator). Old cached chunks are the
                  // wrong format and must re-download - the version-change wipe
                  // in WatchShelfApp handles that.
+        V5 = 4   // chunks stored in slots numbered from the start of the book
+                 // (64 per page) instead of pages local to a per-book "first",
+                 // and no 15 s chunk 0, so every chunk boundary in a book's
+                 // first file moved. Old records and cached chunks no longer
+                 // match either; every book must re-download.
     }
-    const current = V4;
+    const current = V5;
     // Visible build tag - bump every build so we can confirm on-watch which
     // build is actually running (the MTP transfer is unreliable). `current` is
     // deliberately NOT bumped alongside it unless a STORED SHAPE changed, since
