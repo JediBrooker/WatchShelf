@@ -152,6 +152,16 @@ program carries the b50 tag. All 140 Monkey C tests passed on the `fenix847mm`,
 Finished-book removal has not been run on a physical watch. Use
 `bin/WatchShelf-b50.iq` with the [listing and changelog](store-assets/STORE_LISTING.md).
 
+For b51, `make package` built all 151 device/firmware variants from `28d5e24`
+with SDK 9.2.0. The app ID, signing key and device set match b50, and every
+program carries the b51 tag. All 179 Monkey C tests passed on the `fenix7`,
+`fenix847mm`, `fr255sm`, `venu445mm`, `fr645m` and `vivoactive4` simulators, and
+all 67 sidecar tests passed. A single test build for `fr645m` or `vivoactive4` now
+exceeds their limit of 253 members in `globals`, so those two ran the tests in two
+halves. The app itself builds for both. The progress fix (#125) has not been run on
+a physical watch. **Updating deletes downloaded books once** (`Versions.V5`). Use
+`bin/WatchShelf-b51.iq` with the [listing and changelog](store-assets/STORE_LISTING.md).
+
 b41 also passed all 45 Monkey C tests on the `fenix847mm` simulator and all
 18 sidecar tests (`npm test` in `sidecar/`). The text-only About row renders on
 that simulator. Confirm the startup-crash fix on the reported physical watch
