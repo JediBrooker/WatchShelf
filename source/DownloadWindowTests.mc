@@ -54,6 +54,23 @@ function windowStopsAtTheHoursThenWaits(logger) {
     return true;
 }
 
+// Halfway: whole book or 2 hours, the parts from 10 minutes back come along.
+(:test)
+function downloadStartsTenMinutesBack(logger) {
+    var hours = [0, 2]; var last = [199, 139];
+    for (var i = 0; i < hours.size(); ++i) {
+        WindowFixtures.clear();
+        DownloadWindow.setHours(WindowFixtures.BOOK, hours[i]);
+        Progress.record(WindowFixtures.BOOK, 18000, 100, false);
+        Test.assertMessage(Downloads.queue(WindowFixtures.BOOK, 100, WindowFixtures.files(36000), false) == null, "queued");
+        WindowFixtures.drain(WindowFixtures.start());
+        Test.assertEqual(BookStore.firstHeld(WindowFixtures.BOOK), 96);
+        Test.assertEqual(BookStore.lastHeld(WindowFixtures.BOOK), last[i]);
+    }
+    WindowFixtures.clear();
+    return true;
+}
+
 // An hour in: parts up to 10 minutes back go, the next hour comes.
 (:test)
 function windowMovesWithTheListener(logger) {
@@ -76,9 +93,9 @@ function windowFollowsAPositionFromTheServer(logger) {
     var delegate = WindowFixtures.start();
     Test.assertEqual(delegate.audio, 0);
     delegate.progressWorker.respond(200, PodcastFixtures.remote(20000, 200, false));
-    Test.assertMessage(delegate.lastUrl.find("start=19980") != null, "skips the parts heard on the phone");
+    Test.assertMessage(delegate.lastUrl.find("start=19260") != null, "skips the parts heard on the phone");
     WindowFixtures.drain(delegate);
-    Test.assertEqual(BookStore.firstHeld(WindowFixtures.BOOK), 111);
+    Test.assertEqual(BookStore.firstHeld(WindowFixtures.BOOK), 107);
     Test.assertEqual(BookStore.lastHeld(WindowFixtures.BOOK), 150);
     WindowFixtures.clear();
     return true;
@@ -101,14 +118,14 @@ function windowFollowsARewind(logger) {
     WindowFixtures.queue(36000, 2);
     Progress.record(WindowFixtures.BOOK, 18000, 100, false);
     WindowFixtures.drain(WindowFixtures.start());
-    Test.assertEqual(BookStore.firstHeld(WindowFixtures.BOOK), 100);
+    Test.assertEqual(BookStore.firstHeld(WindowFixtures.BOOK), 96);
     Progress.record(WindowFixtures.BOOK, 14400, 200, false);
     var delegate = WindowFixtures.start();
     WindowFixtures.drain(delegate);
     Test.assertEqual(delegate.audio, 20);
-    Test.assertEqual(BookStore.firstHeld(WindowFixtures.BOOK), 80);
+    Test.assertEqual(BookStore.firstHeld(WindowFixtures.BOOK), 76);
     Test.assertEqual(BookStore.lastHeld(WindowFixtures.BOOK), 119);
-    Test.assertEqual(BookStore.count(WindowFixtures.BOOK), 40);
+    Test.assertEqual(BookStore.count(WindowFixtures.BOOK), 44);
     WindowFixtures.clear();
     return true;
 }
@@ -152,8 +169,8 @@ function windowTurnedOffFetchesTheRest(logger) {
     return true;
 }
 
-// Rewound from 5 h to 4 h, and the sync stopped after 5 parts: 80-84 and
-// 100-119 are held. The whole book must include 85-99.
+// Rewound from 5 h to 4 h, and the sync stopped after 5 parts: 76-80 and
+// 96-119 are held. The whole book must include 81-95.
 (:test)
 function windowTurnedOffFillsAGap(logger) {
     WindowFixtures.queue(36000, 2);
@@ -165,9 +182,9 @@ function windowTurnedOffFillsAGap(logger) {
     delegate.onStopSync();
     DownloadWindow.setHours(WindowFixtures.BOOK, 0);
     Test.assertMessage(Downloads.queue(WindowFixtures.BOOK, 100, WindowFixtures.files(36000), false) == null, "queued");
-    Test.assertEqual(WindowFixtures.job()["done"], 85);
+    Test.assertEqual(WindowFixtures.job()["done"], 81);
     WindowFixtures.drain(WindowFixtures.start());
-    Test.assertEqual(BookStore.count(WindowFixtures.BOOK), 120);
+    Test.assertEqual(BookStore.count(WindowFixtures.BOOK), 124);
     WindowFixtures.clear();
     return true;
 }
@@ -214,7 +231,7 @@ function windowMovesInTheSyncThatRemovesAFinishedBook(logger) {
     WindowFixtures.drain(delegate);
     Test.assertMessage(!FinishedFixtures.held(FinishedFixtures.BOOK), "finished book removed");
     Test.assertEqual(DownloadWindow.hours(FinishedFixtures.BOOK), 0);
-    Test.assertEqual(BookStore.firstHeld(WindowFixtures.BOOK), 111);
+    Test.assertEqual(BookStore.firstHeld(WindowFixtures.BOOK), 107);
     Test.assertEqual(BookStore.lastHeld(WindowFixtures.BOOK), 150);
     FinishedFixtures.clear();
     WindowFixtures.clear();

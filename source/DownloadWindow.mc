@@ -10,7 +10,8 @@ using Toybox.WatchUi;
 // moves on. Without a job (queue cleared, download refused) nothing is dropped.
 module DownloadWindow {
     const MAX_HOURS = 10; // longest choice in the menu
-    // Heard audio kept behind the position, so skipping back still works.
+    // Audio before the position that every download includes and a window keeps,
+    // so skipping back works.
     const KEEP_SEC = 600;
 
     // { itemId => hours }, only books that have a window.
@@ -41,9 +42,12 @@ module DownloadWindow {
         return ((e == null) || Progress.entryFinished(e)) ? 0 : e[0];
     }
 
-    // First chunk of the window.
+    // First chunk to download, for a listener at `positionSec`.
+    function firstAt(durs, positionSec) {
+        return Chunks.indexAt(durs, positionSec - KEEP_SEC);
+    }
     function first(itemId, durs) {
-        return Chunks.indexAt(durs, position(itemId) - KEEP_SEC);
+        return firstAt(durs, position(itemId));
     }
 
     // First chunk past what should be downloaded, for a listener at `positionSec`.
@@ -60,11 +64,11 @@ module DownloadWindow {
         return limit(itemId, durs) - ((hours(itemId) == 0) ? base : first(itemId, durs));
     }
 
-    // Next chunk to fetch. A window fills its first gap from the position on,
-    // so listening elsewhere, forwards or backwards, moves it.
+    // Next chunk to fetch. A window fills its first gap, so listening elsewhere,
+    // forwards or backwards, moves it.
     function next(itemId, job) {
         if ((hours(itemId) == 0) || Progress.isFinished(itemId)) { return job["done"]; }
-        return BookStore.nextEmpty(itemId, Chunks.indexAt(job["durs"], position(itemId)));
+        return BookStore.nextEmpty(itemId, first(itemId, job["durs"]));
     }
 
     // Chunks this job has to fetch now; 0 or less while it waits.

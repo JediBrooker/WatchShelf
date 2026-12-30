@@ -135,11 +135,11 @@ module Downloads {
         }
         if (Progress.entryFinished(localProgress)) { forceFull = true; }
         if (automatic && forceFull) { return Rez.Strings.nothingToDownload; }
-        var progressBase = (!forceFull && (localProgress != null))
-            ? Chunks.indexAt(durs, localProgress[0]) : 0;
-        if (progressBase >= expected) {
+        var position = (!forceFull && (localProgress != null)) ? localProgress[0] : 0;
+        if (Chunks.indexAt(durs, position) >= expected) {
             return Rez.Strings.nothingToDownload;
         }
+        var progressBase = DownloadWindow.firstAt(durs, position);
 
         // GATE ORDER MATTERS: every early-return gate below runs BEFORE the
         // destructive drift wipe. Wiping first and then rejecting would strand
@@ -265,7 +265,7 @@ module Downloads {
         }
 
         // One small job per book. `base` is the first GLOBAL chunk still needed
-        // when the job was created; listened head chunks are never downloaded.
+        // when the job was created; chunks before it are never downloaded.
         // `done` is also GLOBAL, like BookStore's slots, so an interrupted
         // download resumes at the first chunk it is missing. "gen" still
         // invalidates in-flight bytes from every superseded job.

@@ -8,7 +8,7 @@ using Toybox.Application;
 //                        "author" => str or null, "speed" => integer percent,
 //                        "base" => num,
 //                        "done" => num, "gen" => num }
-// `base` and `done` are GLOBAL chunk indexes. base is the first unlistened
+// `base` and `done` are GLOBAL chunk indexes. base is the first
 // chunk selected for a tail-only download; done is its persisted next cursor.
 // Jobs from older builds have no base and are read as base 0.
 // An optional "retryAt" (epoch seconds) is set after a failed transfer so the

@@ -53,16 +53,15 @@ function storageRemainingFollowsProgressAndResume(logger) {
     StorageFixtures.clear();
     var id = StorageFixtures.BOOK;
     Test.assertEqual(StorageCheck.remainingFor(id, 100, StorageFixtures.files(null, null)), 36000);
-    // Halfway: the download starts at the part holding 18000 s, which begins
-    // exactly there (part 100).
+    // Halfway: the download starts 10 minutes back, in the part from 17280 s.
     var half = PodcastFixtures.remote(18000, 100, false);
-    Test.assertEqual(StorageCheck.remainingFor(id, 100, StorageFixtures.files(half, null)), 18000);
+    Test.assertEqual(StorageCheck.remainingFor(id, 100, StorageFixtures.files(half, null)), 18720);
     // Finished: a reread downloads the whole book.
     var done = PodcastFixtures.remote(36000, 100, true);
     Test.assertEqual(StorageCheck.remainingFor(id, 100, StorageFixtures.files(done, null)), 36000);
-    // A newer local position beats an older server one (part from 29880 s).
+    // A newer local position beats an older server one (part from 29340 s).
     Progress.record(id, 30000, 200, false);
-    Test.assertEqual(StorageCheck.remainingFor(id, 100, StorageFixtures.files(half, null)), 6120);
+    Test.assertEqual(StorageCheck.remainingFor(id, 100, StorageFixtures.files(half, null)), 6660);
     Progress.remove(id);
 
     // Interrupted download at the same speed resumes after its two cached parts.

@@ -52,8 +52,8 @@ module StorageCheck {
     // list is unusable (Downloads.queue then reports the real error). Follows
     // queue's own choice of starting chunk: an interrupted download of the same
     // audio at the same speed resumes after its cached parts; otherwise the
-    // newer of the local and server positions picks the first unheard part,
-    // and a finished book is a full reread.
+    // newer of the local and server positions picks the first part (see
+    // DownloadWindow.firstAt), and a finished book is a full reread.
     function remainingFor(itemId, speed, data) {
         var files = data["files"];
         if (!(files instanceof Lang.Array)) { return 0; }
@@ -85,7 +85,7 @@ module StorageCheck {
             && (BookStore.lastHeld(itemId) >= 0)) {
             return secondsFrom(durs, BookStore.nextChunk(itemId), limit);
         }
-        return secondsFrom(durs, Chunks.indexAt(durs, pos), limit);
+        return secondsFrom(durs, DownloadWindow.firstAt(durs, pos), limit);
     }
 
     // Bytes other queued books still have to download. Their bitrate is
