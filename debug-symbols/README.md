@@ -113,3 +113,4 @@ happened to build for at the time, which is exactly why b29–b34 are gone.
 | b48 | `fenix7`, `fenix847mm`; Store symbols (`.store.debug.xml`) for `fenix7`, `fenix847mm`, `fr255sm` |
 | b49 | `fenix7`, `fenix847mm`; Store symbols for `fenix7`, `fenix847mm`, `fr255sm`, `fenix9pro47mm`, `descentmk351mm` |
 | b50 | `fenix7`, `fenix847mm`; Store symbols for `fenix7`, `fenix847mm`, `fr255sm`, `fenix9pro47mm`, `descentmk351mm` |
+| b51 | `fenix7`, `fenix847mm`; Store symbols for `fenix7`, `fenix847mm`, `fr255sm`, `fenix9pro47mm`, `descentmk351mm` |
