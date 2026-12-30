@@ -159,5 +159,7 @@ module Versions {
     // b49 restores foreground player art with the original per-book key.
     // b50 adds the finishedExempt and finishedRetry keys for removing finished
     // books; no existing value changes shape.
-    const tag = "b50";
+    // b51 ships V5: downloads are wiped once. Unsent progress also gains an
+    // optional fifth field, syncedAt; entries without it stay valid.
+    const tag = "b51";
 }

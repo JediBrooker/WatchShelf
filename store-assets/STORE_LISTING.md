@@ -1,12 +1,18 @@
-# WatchShelf b50 for the Connect IQ Store
+# WatchShelf b51 for the Connect IQ Store
 
-Use the four plain-text blocks below with `bin/WatchShelf-b50.iq`.
+Use the four plain-text blocks below with `bin/WatchShelf-b51.iq`.
 The sidecar with cover support is available as `ghcr.io/jedibrooker/watchshelf:latest`.
 The package and text are ready for review. Neither has been submitted to Garmin.
 
-Finished-book removal in b50 has been tested in the simulator only.
+b51 deletes every downloaded book from the watch once, because parts are stored
+differently (`Versions.V5`). What's New says so first; keep it there.
 
-Before submission, check phone setup and cover retrieval with an HTTPS sidecar,
+The position fix (#125) has been tested in the simulator only. Before submission,
+listen to a book on the phone, open it on the watch and press Resume: it should
+start near the phone's position. Also update a watch that holds a b50 download,
+and check that login and progress survive and the book downloads again.
+
+Also check phone setup and cover retrieval with an HTTPS sidecar,
 then disconnect the phone and play the book again. Compare track transitions
 on a fēnix 9 Pro and a Descent Mk3i. The reported pause remains unconfirmed
 on hardware. Unattended Wi-Fi sync while charging also needs a Venu 4 check.
@@ -60,6 +66,10 @@ LISTEN OFFLINE
 - Browse by author, series or collection, or open Continue Listening.
 - Download just the part of a book you have left to hear. Long books download
   in small parts, so allow time for the transfer.
+- Short on space? Set Download ahead in a book's menu to keep only its next
+  1 to 10 hours. Each sync removes what you heard and fetches the next parts.
+- Open a book while your phone is connected and Resume picks up where you
+  stopped on another device.
 - Choose a speed from 1.0x to 2.0x per book. Changing speed may download
   another copy. Switch back instantly if the previous copy is still saved.
 - Skip chapters, jump 30 seconds or set a sleep timer for 5 to 120 minutes.
@@ -90,46 +100,46 @@ a sync while charging. Garmin controls when it runs. You can also choose
 Sync now without connecting the charger.
 ```
 
-## What's New - b50
+## What's New - b51
 
 ```
-WATCHSHELF b50
+WATCHSHELF b51
 
-- New: remove finished books from the watch automatically. Turn on Remove
-  finished books under Downloaded or in the phone settings. Books go only
-  after Audiobookshelf confirms they are finished, including books you
-  finished on another device. Books already finished go at the next sync.
-- Turn on Keep on watch in a book's menu to keep that book. A finished book
-  you download again stays until you finish it again.
-- Podcast episodes keep their own setting. Suggested by @lowgatelabs.
+PLEASE NOTE: this update removes downloaded books and episodes from the
+watch once. Download your books again afterwards. Your login, listening
+progress and podcast subscriptions are kept.
+
+- Fixed: playing a book on the watch could overwrite a newer position from
+  your phone. The watch now checks Audiobookshelf when you open a book, and
+  keeps the position that got further. Reported by @arturl86.
+- New: Download ahead keeps only the next 1 to 10 hours of a book on the
+  watch. Set it when downloading, or later in the book's menu. Each sync
+  removes what you heard and fetches the next parts. Thanks @koto60.
+- Skipping on the last part no longer jumps back to the first one.
+- Last sync shows when progress could not be synced.
+
+NEW IN b50
+- Turn on Remove finished books under Downloaded or in the phone settings.
+  Books go after Audiobookshelf confirms they are finished. Keep on watch
+  in a book's menu keeps that book. Suggested by @lowgatelabs.
 
 NEW IN b49
-
 - Book covers are back on the player. Update the sidecar, connect your
-  phone and select a title in Play downloaded. Up to three covers stay
-  available offline. Custom proxy headers disable new cover requests.
-- Cover requests use a short-lived ticket for one image. Your API key or
-  login token stays out of the image URL.
-- Choose Use phone (faster) to see where to enter your settings in Connect IQ
-  Store. Your library opens when both settings arrive.
-- Menus now refresh when you return. See new downloads, updated progress,
-  speed changes and podcast settings without reopening the app. Thanks @koto60.
-- The player does less work when moving between parts of a long book.
+  phone and select a title in Play downloaded. Custom proxy headers
+  disable new cover requests.
+- Use phone (faster) shows where to enter your settings.
+- Menus refresh when you return. Thanks @koto60.
 
 UPDATE THE SIDECAR
-
-Cover art requires the latest sidecar. If you are upgrading from b35,
-update the sidecar before downloading books.
-Run the commands for your installation from the sidecar directory.
+Covers need the latest sidecar. If you are upgrading from b35, update it
+before downloading books. Run this from the sidecar directory.
 
 Prebuilt image
   docker compose -f docker-compose.ghcr.yml pull
   docker compose -f docker-compose.ghcr.yml up -d
-
 Built from source
   git pull
   docker compose up -d --build
-
 Installed with install.sh? Run the installer again.
 
 EARLIER CHANGES SINCE b35
@@ -137,36 +147,27 @@ EARLIER CHANGES SINCE b35
 b48
 - Fixed a blank player on books split into many files. Reported by @vacy.
 - Fixed "Media Error Occurred" when starting long books. Thanks @koto60.
-- Back now cancels the library picker while it loads. Thanks @koto60.
-- Sidecar admins can use DEBUG_CAPTURE_DIR to troubleshoot transfers.
-  Thanks @vacy.
 
 b47
 - Check how much space a book needs and choose to download what fits.
-- For faster encoding on a Raspberry Pi, try TRANSCODE_AAC_CODER=fast and
-  TRANSCODE_AUDIO_SAMPLE_RATE=22050. Thanks @koto60.
+- Faster encoding options for a Raspberry Pi. Thanks @koto60.
 
 b46
-- When storage is full, Last sync under Downloaded shows music cache usage
-  and capacity. Include both when reporting a problem.
+- When storage is full, Last sync shows music cache usage and capacity.
 
 b45
 - A progress bar shows how much of a book has been deleted.
-- Set TRANSCODE_AUDIO_BITRATE_KBPS and TRANSCODE_AUDIO_CHANNELS in the
-  sidecar's .env file to change audio quality. Thanks @psasnal.
+- Audio quality can be set in the sidecar's .env file. Thanks @psasnal.
 - Fixed downloads from rclone and other FUSE mounts. Thanks @MavericSB.
 
 b44
-- Last sync under Downloaded shows timing, parts, retries and the last
-  error code. Include these details when reporting a problem.
-- Fixed a network interruption being reported as an expired session.
+- Last sync under Downloaded shows timing, parts, retries and errors.
 
 b43
 - Sync now resumes a failed download from the same part.
 
 b42
-- Automatic podcast downloads can keep 1 to 5 unfinished episodes per show
-  for up to 10 shows. Choose a podcast library, then Shows, then a show.
+- Automatic podcast downloads keep 1 to 5 unfinished episodes per show.
 - Set a sleep timer from a book's menu or phone settings.
 - Fixed phone setup with Audiobookshelf API keys, including SSO accounts.
 
@@ -174,24 +175,20 @@ b41
 - Fixed the b40 startup error on fenix 8 47 mm AMOLED.
 
 b40
-- Added support for the fenix 9 family and other music-capable watches.
-- Added "Made in Australia" to the Downloaded menu.
+- Added the fenix 9 family and other music-capable watches.
 
 b39
 - Store installs offer phone setup on first use.
 
 b37, b38
-- Choose a playback speed per book from 1.0x to 2.0x. The watch keeps
-  the previous speed when space allows.
+- Choose a playback speed per book from 1.0x to 2.0x.
 
 b36
 - Browse podcast shows and sync progress per episode.
 - Set an optional proxy header under Downloaded, then Proxy header.
 - Fixed playback of books with hundreds of parts. Thanks @Ayfteyd7Od
   and @idanbauer.
-- Fixed login on vivoactive 4 / 4s and Venu / Venu D with an on-watch
-  character wheel.
-- Fixed an issue that could overwrite a newer position from another device.
+- Fixed login on vivoactive 4 / 4s and Venu / Venu D.
 
 Thanks also to @alt-13, @treyg and @pbzdyl for their contributions.
 ```
