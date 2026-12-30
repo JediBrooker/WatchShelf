@@ -1,0 +1,78 @@
+using Toybox.Media;
+using Toybox.Test;
+
+// Resume replays from the start of the part holding the saved position. That
+// replay must not move the saved position back, but a skip back must.
+(:test)
+module ResumeGuardFixtures {
+    const BOOK = "__ws_resume_guard";
+    const SAVED = 1965; // inside part 10 (1800..1980)
+
+    function ref(k) { return "__resume_guard_ref" + k.toString(); }
+
+    function clear() {
+        BookStore.removeFromIndex(BOOK); BookStore.deleteBook(BOOK); Progress.remove(BOOK);
+    }
+
+    // Resume a one-hour book that has parts 0-10 on the watch.
+    function resume() {
+        clear();
+        BookStore.ensureMeta(BOOK, "Guard", "Test", [3600], 100);
+        for (var k = 0; k <= 10; ++k) { BookStore.saveChunk(BOOK, k, ref(k)); }
+        BookStore.addToIndex(BOOK);
+        Progress.record(BOOK, SAVED, 100, false);
+        return new ContentDelegate({ "item" => BOOK, "mode" => "resume" });
+    }
+
+    // Send one player event and return the position saved after it.
+    function savedAfter(delegate, k, songEvent, positionInPart) {
+        delegate.onSong(ref(k), songEvent, positionInPart);
+        return Progress.get(BOOK)[0];
+    }
+}
+
+(:test)
+function resumeReplayDoesNotMoveSavedPositionBack(logger) {
+    var d = ResumeGuardFixtures.resume();
+    Test.assertEqual(ResumeGuardFixtures.savedAfter(d, 10, Media.SONG_EVENT_PLAYBACK_NOTIFY, 100), ResumeGuardFixtures.SAVED);
+    // A position a little behind the last one is rounding, not a skip.
+    Test.assertEqual(ResumeGuardFixtures.savedAfter(d, 10, Media.SONG_EVENT_PAUSE, 98), ResumeGuardFixtures.SAVED);
+    // Past the saved position, saving starts again.
+    Test.assertEqual(ResumeGuardFixtures.savedAfter(d, 10, Media.SONG_EVENT_PLAYBACK_NOTIFY, 170), 1800 + 170);
+    ResumeGuardFixtures.clear(); return true;
+}
+
+(:test)
+function resumeKeepsSkipBackInsideThePart(logger) {
+    var d = ResumeGuardFixtures.resume();
+    Test.assertEqual(ResumeGuardFixtures.savedAfter(d, 10, Media.SONG_EVENT_PLAYBACK_NOTIFY, 100), ResumeGuardFixtures.SAVED);
+    Test.assertEqual(ResumeGuardFixtures.savedAfter(d, 10, Media.SONG_EVENT_PAUSE, 40), 1800 + 40);
+    Test.assertEqual(ResumeGuardFixtures.savedAfter(d, 10, Media.SONG_EVENT_PLAYBACK_NOTIFY, 50), 1800 + 50);
+    ResumeGuardFixtures.clear(); return true;
+}
+
+(:test)
+function resumeKeepsPreviousIntoAnEarlierPart(logger) {
+    var d = ResumeGuardFixtures.resume();
+    // Part 9 is 1620..1800.
+    Test.assertEqual(ResumeGuardFixtures.savedAfter(d, 9, Media.SONG_EVENT_PLAYBACK_NOTIFY, 30), 1620 + 30);
+    ResumeGuardFixtures.clear(); return true;
+}
+
+(:test)
+function resumeIgnoresBackwardStopDuringReplay(logger) {
+    var d = ResumeGuardFixtures.resume();
+    Test.assertEqual(ResumeGuardFixtures.savedAfter(d, 10, Media.SONG_EVENT_PLAYBACK_NOTIFY, 100), ResumeGuardFixtures.SAVED);
+    Test.assertEqual(ResumeGuardFixtures.savedAfter(d, 10, Media.SONG_EVENT_STOP, 0), ResumeGuardFixtures.SAVED);
+    ResumeGuardFixtures.clear(); return true;
+}
+
+// The player resets when it runs out of parts, and the last one replays.
+(:test)
+function replayAfterTheLastPartDoesNotMoveSavedPositionBack(logger) {
+    var d = ResumeGuardFixtures.resume();
+    Test.assertEqual(ResumeGuardFixtures.savedAfter(d, 10, Media.SONG_EVENT_COMPLETE, 180), 1980);
+    d.resetContentIterator();
+    Test.assertEqual(ResumeGuardFixtures.savedAfter(d, 10, Media.SONG_EVENT_PLAYBACK_NOTIFY, 15), 1980);
+    ResumeGuardFixtures.clear(); return true;
+}

@@ -6,6 +6,9 @@ using Toybox.System;
 // playback position back to Audiobookshelf.
 class ContentDelegate extends Media.ContentDelegate {
 
+    // Falling back more than this many seconds is a skip, not rounding.
+    const REWIND_SLACK = 5;
+
     private var mIterator;
     private var mBookInfo;       // [duration,finalStart,speed] of mSelectedItem, lazy
     private var mArt;
@@ -14,6 +17,7 @@ class ContentDelegate extends Media.ContentDelegate {
     private var mResumeGuardItem;
     private var mResumeFloor;    // exact saved position while first part replays
     private var mResumeGuardActive;
+    private var mResumeHigh;     // furthest position reported during that replay
     private var mSessionFinishedItem; // final COMPLETE is terminal for this delegate
     private var mAwaitingResetStart;   // reset-after-final clears latch on START
 
@@ -67,6 +71,7 @@ class ContentDelegate extends Media.ContentDelegate {
         if ((e != null) && !Progress.entryFinished(e) && (e[0] > 0)) {
             mResumeGuardItem = itemId;
             mResumeFloor = e[0];
+            mResumeHigh = 0;
             mResumeGuardActive = true;
         }
     }
@@ -216,9 +221,22 @@ class ContentDelegate extends Media.ContentDelegate {
         // catches the exact saved point, suppress local and ABS writes so that
         // replay cannot move the user's cross-device position backward. An
         // explicit Play-from-start session has no guard and may regress.
+        //
+        // The replay only moves forward, so going back is the listener's choice
+        // and is saved: either into an earlier part (never the last one, which
+        // replays when the player runs out of parts), or within this part. A
+        // STOP does not count as going back within the part, because its
+        // position is not reliable.
         if (mResumeGuardActive && (mResumeGuardItem != null) &&
             hit[0].equals(mResumeGuardItem)) {
-            if (!finished && (absolute < mResumeFloor)) { return; }
+            var earlierPart = (hit[1] + hit[4] <= mResumeFloor) &&
+                (hit[1] < mIterator.startAt(mIterator.size() - 1));
+            var skippedBack = (songEvent != Media.SONG_EVENT_STOP) &&
+                (absolute + REWIND_SLACK < mResumeHigh);
+            if (!finished && !earlierPart && !skippedBack && (absolute < mResumeFloor)) {
+                if (absolute > mResumeHigh) { mResumeHigh = absolute; }
+                return;
+            }
             mResumeGuardActive = false;
         }
         if (finished) {
