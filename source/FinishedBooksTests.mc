@@ -139,6 +139,21 @@ function finishedBookStaysWhenKept(logger) {
     return true;
 }
 
+// The setting survives a version wipe, so the books kept from it must too.
+(:test)
+function finishedBookKeptBeforeAVersionWipeStays(logger) {
+    FinishedFixtures.setUp();
+    FinishedBooks.setKept(FinishedFixtures.BOOK, true);
+    Store.wipeDownloads();
+    FinishedFixtures.download(FinishedFixtures.BOOK, 3);
+    var delegate = FinishedFixtures.sync();
+    delegate.progressWorker.respond(200, PodcastFixtures.remote(540, 200, true));
+    Test.assertEqual(delegate.completed, 1);
+    Test.assertMessage(FinishedFixtures.held(FinishedFixtures.BOOK), "still kept");
+    FinishedFixtures.clear();
+    return true;
+}
+
 // Downloading a finished book again must not end in the same sync deleting it.
 (:test)
 function finishedBookDownloadedAgainStaysUntilFinishedAgain(logger) {
