@@ -222,6 +222,8 @@ class WatchShelfSyncDelegate extends Communications.SyncDelegate {
 
     function onProgressDone() {
         if (mCompleted) { return; }
+        // A run can exchange twice (removeFinished): the last one counts.
+        mLastSync["p"] = mProgressSync.failures();
         if (!mFinishedDone) {
             mFinishedDone = true;
             if (removeFinished()) { return; }
@@ -712,6 +714,7 @@ class WatchShelfSyncDelegate extends Communications.SyncDelegate {
 //   "s" start, seconds      "c" chunks completed      "r" retries used
 //   "e" end, seconds        "f" last failure code     "l" last chunk reply, seconds
 //   "x" present if the run was stopped rather than finishing
+//   "p" books whose progress could not be exchanged
 // Only "s", "c" and "r" exist from the start. No "e" means the run never ended.
 module LastSync {
     function get() { return Application.Storage.getValue(Store.LAST_SYNC); }
@@ -728,6 +731,11 @@ module LastSync {
         var end = "Did not finish";
         if (record["e"] != null) {
             end = ((record["x"] != null) ? "Stopped " : "Ended ") + clock(at(record["e"]));
+        }
+        // There is room for this or the failure code, which says more.
+        var failed = record["p"];
+        if ((record["f"] == null) && (failed != null) && (failed > 0)) {
+            end += "\nProgress failed: " + failed;
         }
         var text = start.month + " " + start.day + " " + clock(start)
             + "\n" + end

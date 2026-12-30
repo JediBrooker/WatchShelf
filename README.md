@@ -131,6 +131,9 @@ same guide.
   book that won't fit, the watch shows the size needed and the space left;
   Confirm downloads what fits. A lower `TRANSCODE_AUDIO_BITRATE_KBPS` fits
   more hours.
+- **Position from other devices** is fetched when you open a book under "Play
+  downloaded", and on every sync. If another device got further, the watch does
+  not overwrite it.
 - **Playback speed** is selected per book (1.0x–2.0x); progress stays on the
   Audiobookshelf source timeline.
 - **Download ahead** keeps only the next 1 to 10 hours of a book on the watch. Pick

@@ -200,8 +200,9 @@ function podcastProgressRequiresSuccessfulPullAndExactPush(logger) {
     PodcastFixtures.downloaded(PodcastFixtures.ONE, true);
     Progress.record(PodcastFixtures.ONE, 300, 100, true);
     var exchange = new PodcastProgressHarness(); exchange.start(exchange.method(:done));
-    exchange.respond(500, null); exchange.respond(200, {});
-    Test.assertMessage(exchange.acknowledgements()[PodcastFixtures.ONE] == null, "failed pull cannot grant prune even after push");
+    exchange.respond(500, null);
+    Test.assertEqual(exchange.pushes, 0);
+    Test.assertMessage(exchange.acknowledgements()[PodcastFixtures.ONE] == null, "failed pull cannot grant prune");
     Test.assertEqual(exchange.completed, 1);
     Progress.record(PodcastFixtures.ONE, 300, 101, true);
     exchange = new PodcastProgressHarness(); exchange.start(exchange.method(:done));
