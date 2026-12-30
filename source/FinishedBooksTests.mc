@@ -94,7 +94,7 @@ function finishedBookStaysUntilItsProgressIsSent(logger) {
 
     delegate = FinishedFixtures.sync();
     delegate.progressWorker.respond(-104, null);
-    delegate.progressWorker.respond(200, null);
+    Test.assertEqual(delegate.progressWorker.pushes, 0);
     Test.assertMessage(FinishedFixtures.held(FinishedFixtures.BOOK), "server position never read");
     Test.assertEqual(delegate.completed, 1);
 

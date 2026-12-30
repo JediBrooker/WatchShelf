@@ -172,14 +172,18 @@ class SpeedFetchConfirmDelegate extends WatchUi.ConfirmationDelegate {
 class BookActionMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     private var mItemId;
+    private var mCheck;
 
     function initialize(itemId) {
         Menu2InputDelegate.initialize();
         mItemId = itemId;
+        mCheck = createCheck(itemId);
+        mCheck.begin();
     }
 
     function onSelect(item) {
         var id = item.getId();
+        mCheck.cancel(); // another choice replaces a Resume that still waits
 
         if ((id instanceof Toybox.Lang.String) && id.equals("speed")) {
             WatchUi.pushView(new BookSpeedChoiceMenu(mItemId),
@@ -218,7 +222,8 @@ class BookActionMenuDelegate extends WatchUi.Menu2InputDelegate {
         // the book id + mode to the native player, which launches playback mode
         // and hands the args to our ContentDelegate/ContentIterator.
         if ((id instanceof Toybox.Lang.String) && id.equals("resume")) {
-            launchPlayback("resume");
+            if (!mCheck.ready()) { flash(Rez.Strings.checkingPosition); }
+            mCheck.whenReady(method(:resume));
             return;
         }
         if ((id instanceof Toybox.Lang.String) && id.equals("start")) {
@@ -236,6 +241,36 @@ class BookActionMenuDelegate extends WatchUi.Menu2InputDelegate {
         }
     }
 
+    function createCheck(itemId) { return new PositionCheck(itemId); }
+    function flash(rez) { Notify.flash(rez); }
+    function syncNow() {
+        Store.put(Store.FORCE_SYNC, true);
+        Communications.startSync();
+    }
+
+    // The check can have moved the position since the menu was built.
+    function resume() {
+        if (Progress.isFinished(mItemId)) {
+            // Resume would start it over and reopen it on the server.
+            flash(Rez.Strings.alreadyFinished);
+            return;
+        }
+        if (!onWatch()) {
+            flash(Rez.Strings.partNotOnWatch);
+            syncNow();
+            return;
+        }
+        launchPlayback("resume");
+    }
+
+    // Is there anything to play at or after the saved position?
+    function onWatch() {
+        var e = Progress.get(mItemId);
+        var meta = BookStore.get(mItemId);
+        if ((e == null) || (meta == null) || (meta["durs"] == null)) { return true; }
+        return BookStore.lastHeld(mItemId) >= Chunks.indexAt(meta["durs"], e[0]);
+    }
+
     function launchPlayback(mode) {
         // The native player can retain its current cached Content when this
         // provider is already active, even though startPlayback supplies a new
@@ -248,6 +283,7 @@ class BookActionMenuDelegate extends WatchUi.Menu2InputDelegate {
     }
 
     function onBack() {
+        mCheck.cancel();
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
     }
 }

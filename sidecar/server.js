@@ -389,6 +389,21 @@ const reply = (res, name, obj) => {
   res.writeHead(200, jsonHead).end(body);
 };
 
+// One line per progress-carrying request: what the watch was told, or sent.
+// `log.pos` is null when ABS has no position, unset when the request failed.
+function logProgress(res, name, item) {
+  const receivedAt = Date.now();
+  const log = { item };
+  res.once('close', () => {
+    const p = log.pos;
+    const said = p === undefined ? ''
+      : p === null ? ' pos=-'
+      : ` pos=${p.currentTime} lastUpdate=${p.lastUpdate} finished=${p.isFinished}`;
+    console.log(`${name} status=${res.headersSent ? res.statusCode : '-'} ms=${Date.now() - receivedAt} item=${logField(log.item, IDRE)}${said}`);
+  });
+  return log;
+}
+
 async function transcode(req, res, u) {
   const receivedAt = Date.now();
   let queuedMs = 0;
@@ -891,6 +906,7 @@ const collections = (q, s, u) => groupsOrPod(q, s, u, 'collections', (d) => ({ c
 
 async function files(req, res, u) {
   const item = u.searchParams.get('item'), token = u.searchParams.get('token');
+  const log = logProgress(res, 'files', item);
   if (!item || !token || !validId(item)) { fail(res, 400, 'bad params'); return; }
   try {
     const { item: itemId, episode } = splitId(item);
@@ -902,11 +918,13 @@ async function files(req, res, u) {
       const ep = (m.episodes || []).find((x) => x.id === episode);
       if (!ep || !ep.audioFile) { fail(res, 404, 'episode not found'); return; }
       const p = await episodeProgress(itemId, episode, token);
-      reply(res, `files_${item}`, { title: ep.title || 'Episode', author: meta.title || '', files: [{ ino: ep.audioFile.ino, duration: ep.audioFile.duration }], progress: p ? slimProgress(p) : null });
+      log.pos = p ? slimProgress(p) : null;
+      reply(res, `files_${item}`, { title: ep.title || 'Episode', author: meta.title || '', files: [{ ino: ep.audioFile.ino, duration: ep.audioFile.duration }], progress: log.pos });
       return;
     }
     const all = m.audioFiles || [];
     const progress = d.userMediaProgress ? slimProgress(d.userMediaProgress) : null;
+    log.pos = progress;
     // Ship ONLY the two fields the watch actually uses: ino + duration (it
     // derives chunk boundaries itself). The old response also carried size +
     // codec - dead weight the watch ignored, but for a heavily chapterized book
@@ -953,9 +971,12 @@ function slimProgress(p) {
 // devices instead of looking like it happened at flush time.
 function progress(req, res, u) {
   const token = u.searchParams.get('token');
+  const log = logProgress(res, 'progress-write', null);
   if (!token) { fail(res, 400, 'bad params'); return; }
   readJson(req, async (body) => {
     if (!body || typeof body.itemId !== 'string' || !IDRE.test(body.itemId) || typeof body.currentTime !== 'number') { fail(res, 400, 'bad body'); return; }
+    log.item = body.itemId;
+    log.pos = { currentTime: body.currentTime, lastUpdate: typeof body.lastUpdateSec === 'number' ? body.lastUpdateSec : '-', isFinished: body.isFinished === true };
     const access = await accessOrReply(token, (code, msg) => fail(res, code, msg));
     if (!access) { return; }
     const payload = { currentTime: body.currentTime };
@@ -985,17 +1006,15 @@ function progress(req, res, u) {
 // include contains 'progress'.
 async function progressRead(req, res, u) {
   const item = u.searchParams.get('item'), token = u.searchParams.get('token');
+  const log = logProgress(res, 'progress-read', item);
   if (!item || !token || !validId(item)) { fail(res, 400, 'bad params'); return; }
   try {
     const { item: itemId, episode } = splitId(item);
-    if (episode) {
-      const p2 = await episodeProgress(itemId, episode, token);
-      res.writeHead(200, jsonHead).end(JSON.stringify(p2 ? slimProgress(p2) : {}));
-      return;
-    }
-    const d = await absJson(`/api/items/${encodeURIComponent(itemId)}?expanded=1&include=progress`, token);
-    const p = d.userMediaProgress;
-    res.writeHead(200, jsonHead).end(JSON.stringify(p ? slimProgress(p) : {}));
+    const p = episode
+      ? await episodeProgress(itemId, episode, token)
+      : (await absJson(`/api/items/${encodeURIComponent(itemId)}?expanded=1&include=progress`, token)).userMediaProgress;
+    log.pos = p ? slimProgress(p) : null;
+    res.writeHead(200, jsonHead).end(JSON.stringify(log.pos || {}));
   } catch (e) { fail(res, e.status === 401 ? 401 : 502, String(e.message || 'ABS')); }
 }
 
