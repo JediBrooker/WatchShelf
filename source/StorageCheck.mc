@@ -42,6 +42,13 @@ module StorageCheck {
         return (left > 0) ? left : 0;
     }
 
+    // Source seconds in runs of chunks (see BookStore.gaps).
+    function secondsIn(durs, runs) {
+        var total = 0;
+        for (var i = 0; i < runs.size(); ++i) { total += secondsFrom(durs, runs[i][0], runs[i][1]); }
+        return total;
+    }
+
     function kbpsOf(data) {
         var k = data["kbps"];
         if (Downloads.numeric(k) && (k >= 8) && (k <= 512)) { return k.toNumber(); }
@@ -51,7 +58,7 @@ module StorageCheck {
     // Source seconds this selection would still download, or 0 when the file
     // list is unusable (Downloads.queue then reports the real error). Follows
     // queue's own choice of starting chunk: an interrupted download of the same
-    // audio at the same speed resumes after its cached parts; otherwise the
+    // audio at the same speed fetches only the parts it misses; otherwise the
     // newer of the local and server positions picks the first part (see
     // DownloadWindow.firstAt), and a finished book is a full reread.
     function remainingFor(itemId, speed, data) {
@@ -83,7 +90,10 @@ module StorageCheck {
         if ((meta != null) && (BookStore.activeSpeed(itemId) == speed)
             && Chunks.same(meta["durs"], durs) && !Progress.isFinished(itemId)
             && (BookStore.lastHeld(itemId) >= 0)) {
-            return secondsFrom(durs, BookStore.nextChunk(itemId), limit);
+            var from = (DownloadWindow.hours(itemId) == 0)
+                ? Downloads.keptBase(itemId, JobStore.get(itemId))
+                : DownloadWindow.firstAt(durs, pos);
+            return secondsIn(durs, BookStore.gaps(itemId, from, limit));
         }
         return secondsFrom(durs, DownloadWindow.firstAt(durs, pos), limit);
     }
@@ -98,8 +108,7 @@ module StorageCheck {
             if (ids[i].equals(excludeId) || Downloads.containsId(doomed, ids[i])) { continue; }
             var job = JobStore.get(ids[i]);
             if ((job == null) || !(job["durs"] instanceof Lang.Array)) { continue; }
-            total += bytesFor(secondsFrom(job["durs"],
-                DownloadWindow.next(ids[i], job), DownloadWindow.limit(ids[i], job["durs"])),
+            total += bytesFor(secondsIn(job["durs"], DownloadWindow.missing(ids[i], job)),
                 PlaybackSpeed.normalize(job["speed"]), kbps);
         }
         return total;

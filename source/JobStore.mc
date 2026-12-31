@@ -9,7 +9,8 @@ using Toybox.Application;
 //                        "base" => num,
 //                        "done" => num, "gen" => num }
 // `base` and `done` are GLOBAL chunk indexes. base is the first
-// chunk selected for a tail-only download; done is its persisted next cursor.
+// chunk selected for a tail-only download; done is its persisted next cursor,
+// which starts at the position and goes back to base at the end of the book.
 // Jobs from older builds have no base and are read as base 0.
 // An optional "retryAt" (epoch seconds) is set after a failed transfer so the
 // job waits before asking for another sync; a successful chunk clears it.
@@ -95,7 +96,7 @@ module JobStore {
         for (var i = 0; i < index.size(); ++i) {
             // Waiting for the listener to move on, not for a download.
             var job = get(index[i]);
-            if ((job != null) && (DownloadWindow.left(index[i], job) <= 0)) { continue; }
+            if ((job != null) && DownloadWindow.waits(index[i], job)) { continue; }
             if (PodcastSettings.owner(index[i]) != null) { PodcastSettings.suppress(index[i]); }
             remove(index[i]);
         }

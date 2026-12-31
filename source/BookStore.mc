@@ -317,6 +317,31 @@ module BookStore {
         }
     }
 
+    // Runs of chunks in from..to-1 that the active variant does not hold, as
+    // [[start, end], ...] with `end` exclusive. Reads each page once.
+    function gaps(itemId, from, to) {
+        var slot = activeSlot(itemId);
+        var out = [];
+        var start = -1;
+        var k = from;
+        while (k < to) {
+            var p = (k / PAGE_SIZE).toNumber();
+            var end = (p + 1) * PAGE_SIZE;
+            if (end > to) { end = to; }
+            var arr = Application.Storage.getValue(pageKeyFor(itemId, slot, p));
+            for (; k < end; ++k) {
+                var i = k - p * PAGE_SIZE;
+                if ((arr != null) && (i < arr.size()) && (arr[i] != null)) {
+                    if (start >= 0) { out.add([start, k]); start = -1; }
+                } else if (start < 0) {
+                    start = k;
+                }
+            }
+        }
+        if (start >= 0) { out.add([start, to]); }
+        return out;
+    }
+
     // Record GLOBAL chunk k's cache refId in its own slot. Only that slot's
     // page is read-modified-written, so the write stays small no matter how
     // long the book is or where k falls in it. If a refId is already recorded

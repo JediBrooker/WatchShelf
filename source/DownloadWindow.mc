@@ -64,16 +64,62 @@ module DownloadWindow {
         return limit(itemId, durs) - ((hours(itemId) == 0) ? base : first(itemId, durs));
     }
 
-    // Next chunk to fetch. A window fills its first gap, so listening elsewhere,
-    // forwards or backwards, moves it.
+    // Next chunk to fetch: from the position on first, then the parts before it.
+    // A sync that stops early then always leaves something to resume. A window
+    // looks at the current position, so listening elsewhere, forwards or
+    // backwards, moves it.
     function next(itemId, job) {
-        if ((hours(itemId) == 0) || Progress.isFinished(itemId)) { return job["done"]; }
-        return BookStore.nextEmpty(itemId, first(itemId, job["durs"]));
+        if (!moves(itemId)) { return job["done"]; }
+        var durs = job["durs"];
+        return firstMissing(itemId, first(itemId, durs),
+            Chunks.indexAt(durs, position(itemId)), limit(itemId, durs));
     }
 
-    // Chunks this job has to fetch now; 0 or less while it waits.
+    // The same, once chunk k of this job has been saved.
+    function after(itemId, job, k) {
+        if (moves(itemId)) { return next(itemId, job); }
+        if (hours(itemId) != 0) { return BookStore.nextEmpty(itemId, k + 1); }
+        return firstMissing(itemId, baseOf(job), k + 1, Chunks.total(job["durs"]));
+    }
+
+    // First chunk not held in from..to-1, else in base..from-1, else `to` or later.
+    function firstMissing(itemId, base, from, to) {
+        var k = BookStore.nextEmpty(itemId, from);
+        return (k < to) ? k : BookStore.nextEmpty(itemId, base);
+    }
+
+    // A window follows the listener, except in a finished book.
+    function moves(itemId) {
+        return (hours(itemId) != 0) && !Progress.isFinished(itemId);
+    }
+
+    function baseOf(job) {
+        return (job["base"] != null) ? job["base"] : 0;
+    }
+
+    // Runs of chunks this job has to fetch now (see BookStore.gaps).
+    function missing(itemId, job) {
+        var to = limit(itemId, job["durs"]);
+        if (moves(itemId)) { return BookStore.gaps(itemId, first(itemId, job["durs"]), to); }
+        if (hours(itemId) == 0) { return BookStore.gaps(itemId, baseOf(job), to); }
+        return (job["done"] < to) ? [[job["done"], to]] : [];
+    }
+
+    // How many chunks that is; 0 while the job waits.
     function left(itemId, job) {
-        return limit(itemId, job["durs"]) - next(itemId, job);
+        var runs = missing(itemId, job);
+        var n = 0;
+        for (var i = 0; i < runs.size(); ++i) { n += runs[i][1] - runs[i][0]; }
+        return n;
+    }
+
+    // True for a job that only waits for the listener to move on: at most parts
+    // before the position are missing, which the next sync brings along.
+    function waits(itemId, job) {
+        var runs = missing(itemId, job);
+        if (runs.size() == 0) { return true; }
+        return moves(itemId)
+            && (runs[runs.size() - 1][1] <= Chunks.indexAt(job["durs"], position(itemId)));
     }
 }
 

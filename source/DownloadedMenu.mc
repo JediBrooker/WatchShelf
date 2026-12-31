@@ -129,7 +129,7 @@ class DownloadedMenu extends WatchUi.Menu2 {
         var jobIds = JobStore.list();
         for (var i = 0; i < jobIds.size(); ++i) {
             var job = JobStore.get(jobIds[i]);
-            if ((job == null) || (DownloadWindow.left(jobIds[i], job) > 0)) { return true; }
+            if ((job == null) || !DownloadWindow.waits(jobIds[i], job)) { return true; }
         }
         return false;
     }
