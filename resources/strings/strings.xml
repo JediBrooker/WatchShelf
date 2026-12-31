@@ -22,6 +22,9 @@
     <string id="deleteBook">Delete from watch</string>
     <string id="syncNow">Sync now</string>
     <string id="syncing">Syncing...</string>
+    <string id="checkingPosition">Checking position...</string>
+    <string id="alreadyFinished">Already finished</string>
+    <string id="partNotOnWatch">Part not on watch, syncing</string>
     <string id="synced">synced</string>
     <string id="lastSyncError">Last sync failed</string>
     <string id="lastSync">Last sync</string>

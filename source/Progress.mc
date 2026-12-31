@@ -6,7 +6,7 @@ using Toybox.Time;
 // itemId, never per-chunk (see Constants.mc for the OOM post-mortem that forced
 // O(books) everywhere). One entry per book the user has played or resumed:
 //
-//   { itemId => [ positionSec, tsSec, dirty, finished? ] }
+//   { itemId => [ positionSec, tsSec, dirty, finished?, syncedAt? ] }
 //
 //   positionSec  book-absolute playback position in seconds - the resume point.
 //   tsSec        when that position was set, in EPOCH SECONDS. This is the same
@@ -20,6 +20,10 @@ using Toybox.Time;
 //   finished     optional Boolean. Missing on records from older builds and
 //                therefore treated as false. A final-part COMPLETE sets true;
 //                any later start-over playback clears it.
+//   syncedAt     dirty entries only: the server's tsSec when this watch last
+//                agreed with it, 0 if it never did. A later tsSec on the server
+//                means another device moved the book in the meantime. Missing on
+//                records from older builds.
 // Seconds (not ms) is deliberate: an epoch-ms value overflows the watch's 32-bit
 // Number and JSON-decodes to a lossy Float, which would corrupt LWW ordering.
 // Epoch seconds stays an exact Number, and the sidecar does the *1000 / /1000.
@@ -55,8 +59,15 @@ module Progress {
     // flushes it to ABS, and the live push (if online) clears it via markClean.
     function record(itemId, positionSec, tsSec, finished) {
         var m = all();
-        m[itemId] = [positionSec, tsSec, true, finished == true];
+        m[itemId] = [positionSec, tsSec, true, finished == true, syncedAt(m[itemId])];
         save(m);
+    }
+
+    // The server's tsSec this entry builds on, or null if unknown.
+    function syncedAt(e) {
+        if (e == null) { return 0; }
+        if (!e[2]) { return e[1]; }
+        return (e.size() > 4) ? e[4] : null;
     }
 
     // Drop a book's saved progress. Called when the book is deleted from the
@@ -77,12 +88,16 @@ module Progress {
     function markClean(itemId, tsSec, positionSec, finished) {
         var m = all();
         var e = m[itemId];
-        if ((e != null) && e[2] && (e[1] == tsSec) &&
-            (e[0] == positionSec) &&
+        if ((e == null) || !e[2]) { return; }
+        if ((e[1] == tsSec) && (e[0] == positionSec) &&
             (entryFinished(e) == (finished == true))) {
             m[itemId] = [e[0], e[1], false, entryFinished(e)];
-            save(m);
+        } else {
+            // A newer position is waiting, and the server now holds our earlier
+            // one: that must not look like another device moving the book.
+            m[itemId] = [e[0], e[1], true, entryFinished(e), tsSec];
         }
+        save(m);
     }
 
     // Count a server value displacing a DIRTY local write - listening that
@@ -126,17 +141,31 @@ module Progress {
         Application.Storage.deleteValue(Store.MERGE_CONFLICT);
     }
 
-    // Merge a position pulled from ABS, last-write-wins by tsSec: a strictly
-    // newer server value replaces ours (and is clean - no need to push it back);
-    // an equal/older one is ignored so a fresh local listen is never regressed.
+    // Does the server's position replace local entry `e`? The newest one wins,
+    // with one exception (issue #125). Playing a book stamps its position "now",
+    // so resuming from an outdated place always looks newest. If the server
+    // moved since this watch last agreed with it AND is further along or
+    // finished, it wins whatever the timestamps say. A rewind on the watch is
+    // not affected: the server did not move meanwhile.
+    function serverWins(e, positionSec, tsSec, finished) {
+        if ((e == null) || (tsSec > e[1])) { return true; }
+        if (!e[2] || entryFinished(e)) { return false; }
+        var base = syncedAt(e);
+        return (base != null) && (tsSec > base)
+            && ((finished == true) || (positionSec > e[0]));
+    }
+
+    // Merge a position pulled from ABS: one that wins replaces ours (and is
+    // clean - no need to push it back), any other is ignored so a fresh local
+    // listen is never regressed. True if it replaced ours.
     function mergeServer(itemId, positionSec, tsSec, finished) {
         var m = all();
         var e = m[itemId];
-        if ((e == null) || (tsSec > e[1])) {
+        if (serverWins(e, positionSec, tsSec, finished)) {
             // Displacing a CLEAN entry is ordinary cross-device sync and is not
             // worth counting. Displacing a DIRTY one discards local listening -
             // that is the case #61 is about.
-            if ((e != null) && e[2]) {
+            if ((e != null) && e[2] && (tsSec > e[1])) {
                 noteConflict(e[0], e[1], positionSec, tsSec);
             }
             // A null flag is tolerated for an older sidecar/watch protocol and
@@ -144,7 +173,9 @@ module Progress {
             var f = (finished != null) ? (finished == true) : entryFinished(e);
             m[itemId] = [positionSec, tsSec, false, f];
             save(m);
+            return true;
         }
+        return false;
     }
 
     // Any local write still awaiting a flush? Drives isSyncNeeded().

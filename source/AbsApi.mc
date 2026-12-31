@@ -219,6 +219,13 @@ module AbsApi {
         return [data["currentTime"], data["lastUpdate"], data["isFinished"] == true];
     }
 
+    // Did a getProgress() call get a real answer: a position, or {} for "none
+    // yet"? Only that authorizes a push, which is a blind write on the server.
+    function progressAnswered(code, data) {
+        return (code == 200) && (Downloads.validProgress(data)
+            || ((data instanceof Lang.Dictionary) && (data.size() == 0)));
+    }
+
     // ---- on-watch login ----------------------------------------------------
 
     // Preflight: is this URL actually a WatchShelf sidecar? Its /health
@@ -289,6 +296,12 @@ module LiveProgress {
         if (worker == null) { worker = new LiveProgressWorker(); }
         worker.submit(itemId);
     }
+
+    // Playback starts or resumes: another device may have been used meanwhile,
+    // so check the server before the next push.
+    function recheck(itemId) {
+        if ((worker != null) && (itemId != null)) { worker.forget(itemId); }
+    }
 }
 
 class LiveProgressWorker {
@@ -315,6 +328,8 @@ class LiveProgressWorker {
     function noteChecked(itemId, tsSec) {
         mChecked[itemId] = tsSec;
     }
+
+    function forget(itemId) { mChecked.remove(itemId); }
 
     // Should this push be preceded by a server pull?
     //
@@ -381,16 +396,13 @@ class LiveProgressWorker {
             var e = Progress.get(mCurId);
             if ((e == null) || !e[2]) { continue; }
             mBusy = true;
-            // Pull-before-push, same as ProgressSync: a live position event is
-            // stamped with the watch's OWN clock, which is always "now" - so a
-            // blind post here would beat a slightly-earlier-but-further-along
-            // write from another device on every single resume, not just a
-            // genuine race. Merge against the server's current value first and
-            // only push if this book is still dirty afterward (i.e. the local
-            // write is a real, further-along position - not a stale resume).
-            // Throttled - see needsPull().
+            // Pull-before-push, same as ProgressSync: a push is a blind write,
+            // so merge the server's current value first and only push if this
+            // book is still dirty afterward. Live positions are always stamped
+            // "now"; Progress.serverWins() is what recognizes one that comes
+            // from an outdated resume. Throttled - see needsPull().
             if (needsPull(mCurId, Progress.nowSec())) {
-                AbsApi.getProgress(mCurId, method(:onPullDone));
+                requestPull(mCurId, method(:onPullDone));
             } else {
                 pushCurrent();
             }
@@ -398,17 +410,25 @@ class LiveProgressWorker {
         }
     }
 
+    function requestPull(itemId, cb) { AbsApi.getProgress(itemId, cb); }
+    function requestPush(itemId, pos, duration, ts, finished, cb) {
+        AbsApi.postProgress(itemId, pos, duration, ts, finished, cb);
+    }
+
     function onPullDone(code, data) {
-        if (code == 200) {
-            // Only a SUCCESSFUL pull counts as fresh knowledge; a failed one
-            // must not suppress the next attempt for a whole TTL.
-            noteChecked(mCurId, Progress.nowSec());
-            var pr = AbsApi.readProgress(data); // [posSec, tsSec, finished] or null
-            if (pr != null) {
-                var finished = (pr.size() > 2) ? pr[2] : null;
-                Progress.mergeServer(mCurId, pr[0], pr[1], finished);
-            }
+        if (!AbsApi.progressAnswered(code, data)) {
+            // Pushing now could overwrite a newer position from another device.
+            // The entry stays dirty, so a later event or sync tries again.
+            System.println("ABS progress check failed: " + code);
+            mBusy = false;
+            drain();
+            return;
         }
+        // Only a SUCCESSFUL pull counts as fresh knowledge; a failed one
+        // must not suppress the next attempt for a whole TTL.
+        noteChecked(mCurId, Progress.nowSec());
+        var pr = AbsApi.readProgress(data); // [posSec, tsSec, finished] or null
+        if (pr != null) { Progress.mergeServer(mCurId, pr[0], pr[1], pr[2]); }
         var e = Progress.get(mCurId);
         if ((e == null) || !e[2]) {
             // The pull already caught this book up to (or past) the server -
@@ -428,7 +448,7 @@ class LiveProgressWorker {
         mCurPos = e[0];
         mCurTs = e[1];
         mCurFinished = Progress.entryFinished(e);
-        AbsApi.postProgress(mCurId, mCurPos, duration(mCurId), mCurTs,
+        requestPush(mCurId, mCurPos, duration(mCurId), mCurTs,
             mCurFinished ? true : null, method(:onResponse));
     }
 

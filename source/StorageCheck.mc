@@ -72,7 +72,8 @@ module StorageCheck {
         if (local != null) { pos = local[0]; finished = Progress.entryFinished(local); }
         var remote = data["progress"];
         if (Downloads.validProgress(remote)
-            && ((local == null) || (remote["lastUpdate"] > local[1]))) {
+            && Progress.serverWins(local, remote["currentTime"], remote["lastUpdate"],
+                remote["isFinished"])) {
             pos = remote["currentTime"];
             finished = (remote["isFinished"] == true);
         }

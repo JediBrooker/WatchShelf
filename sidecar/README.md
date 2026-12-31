@@ -145,6 +145,9 @@ PATH), then expose it the same way (step 3 above).
   `/login` and `/cover-ticket` replies because they grant access. Capture mirrors every sidecar
   user's transfers, not only yours, so the directory grows with every download —
   turn it off when done. Unset = off.
+- **Progress in the log**: `files`, `progress-read` and `progress-write` lines show
+  the position (`pos`, seconds) and its time (`lastUpdate`, epoch seconds) the
+  watch was told or sent, per book. `pos=-` means Audiobookshelf has none.
 - **Logs** have one `transcode status=… ms=… queuedMs=… item=… file=… range=…
   clientGone=…` line per chunk request. `status=504` means ffmpeg ran out of time,
   `503` that the request never left the queue, `502` that ffmpeg failed (a stalled

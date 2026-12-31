@@ -76,3 +76,16 @@ function replayAfterTheLastPartDoesNotMoveSavedPositionBack(logger) {
     Test.assertEqual(ResumeGuardFixtures.savedAfter(d, 10, Media.SONG_EVENT_PLAYBACK_NOTIFY, 15), 1980);
     ResumeGuardFixtures.clear(); return true;
 }
+
+// Another device got further while this one replays: going back here must not
+// overwrite its position.
+(:test)
+function goingBackKeepsAnotherDevicesPosition(logger) {
+    var d = ResumeGuardFixtures.resume();
+    Progress.mergeServer(ResumeGuardFixtures.BOOK, 3000, 200, false);
+    Test.assertEqual(ResumeGuardFixtures.savedAfter(d, 10, Media.SONG_EVENT_PLAYBACK_NOTIFY, 100), 3000);
+    Test.assertEqual(ResumeGuardFixtures.savedAfter(d, 10, Media.SONG_EVENT_PAUSE, 40), 3000);
+    Test.assertEqual(ResumeGuardFixtures.savedAfter(d, 9, Media.SONG_EVENT_PLAYBACK_NOTIFY, 30), 3000);
+    Progress.clearConflicts();
+    ResumeGuardFixtures.clear(); return true;
+}

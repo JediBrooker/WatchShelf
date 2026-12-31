@@ -309,9 +309,10 @@ function lastSyncWorstCaseTextFitsARoundScreen(logger) {
     // A two-digit date in a month with a wide name.
     var at = 1790772000;
     var records = [
-        { "s" => at, "c" => worst, "r" => worst * 2, "f" => -1004, "l" => at },
-        { "s" => at, "e" => at, "c" => worst, "r" => worst * 2, "f" => -1004, "l" => at },
-        { "s" => at, "e" => at, "x" => 1, "c" => worst, "r" => worst * 2, "f" => -1004, "l" => at },
+        { "s" => at, "c" => worst, "r" => worst * 2, "f" => -1004, "l" => at, "p" => 20 },
+        { "s" => at, "e" => at, "c" => worst, "r" => worst * 2, "f" => -1004, "l" => at, "p" => 20 },
+        { "s" => at, "e" => at, "x" => 1, "c" => worst, "r" => worst * 2, "f" => -1004, "l" => at, "p" => 20 },
+        { "s" => at, "e" => at, "x" => 1, "c" => worst, "r" => worst * 2, "l" => at, "p" => 20 },
         { "s" => at, "c" => 0, "r" => 0 }
     ];
     for (var r = 0; r < records.size(); ++r) {
@@ -367,6 +368,20 @@ function lastSyncMenuRowOnlyAppearsOnceARunHasBeenRecorded(logger) {
     var delegate = new LastSyncHarness();
     delegate.onStartSync();
     Test.assertMessage(new DownloadedMenu().findItemById("lastsync") >= 0, "row offered after a run");
+    PodcastFixtures.clear();
+    return true;
+}
+
+// "Sync now" used to look fine when the progress exchange had failed (#125).
+(:test)
+function lastSyncSaysWhenProgressFailed(logger) {
+    LastSyncFixtures.queueShort();
+    var delegate = new LastSyncHarness();
+    delegate.onStartSync();
+    for (var i = 0; i < 3; ++i) { delegate.callback.invoke(200, new PodcastFakeAudio()); }
+    delegate.progressWorker.respond(502, null);
+    Test.assertEqual(delegate.completed, 1);
+    LastSyncFixtures.contains(LastSync.text(LastSyncFixtures.saved()), "Progress failed: 1");
     PodcastFixtures.clear();
     return true;
 }

@@ -114,9 +114,8 @@ module Downloads {
         var forceFull = Progress.entryFinished(localProgress);
         if (remoteProgress != null) {
             if (remoteProgress["isFinished"] == true) {
-                var remoteTs = remoteProgress["lastUpdate"];
-                if ((localProgress == null) ||
-                    ((remoteTs != null) && (remoteTs > localProgress[1]))) {
+                if (Progress.serverWins(localProgress, remoteProgress["currentTime"],
+                        remoteProgress["lastUpdate"], true)) {
                     var finishedPull = AbsApi.readProgress(remoteProgress);
                     if (finishedPull != null) {
                         Progress.mergeServer(itemId, finishedPull[0],

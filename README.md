@@ -5,8 +5,13 @@ self-hosted [Audiobookshelf](https://audiobookshelf.org) (ABS) server on a **Gar
 Tactix 8** (and other music-capable Garmin watches). Log in on the watch, browse your
 whole library, download a book, and listen offline — with two-way progress sync.
 
-> **Current source build `b50`** can remove finished audiobooks from the watch
-> (off by default). Tested in the simulator only, not on a physical watch.
+> **Current source build `b51`** no longer overwrites a newer position from
+> another device when you play a book on the watch, and can keep just the next
+> hours of a book ("Download ahead"). **Updating removes downloaded books from
+> the watch once**; login, progress and podcast subscriptions are kept. Tested in
+> the simulator only, except an earlier version of Download ahead.
+>
+> Build `b50` can remove finished audiobooks from the watch (off by default).
 >
 > Build `b49` added player covers and guided phone setup.
 > It also reduced the work at track changes. Physical-watch playback still
@@ -131,6 +136,9 @@ same guide.
   book that won't fit, the watch shows the size needed and the space left;
   Confirm downloads what fits. A lower `TRANSCODE_AUDIO_BITRATE_KBPS` fits
   more hours.
+- **Position from other devices** is fetched when you open a book under "Play
+  downloaded", and on every sync. If another device got further, the watch does
+  not overwrite it.
 - **Playback speed** is selected per book (1.0x–2.0x); progress stays on the
   Audiobookshelf source timeline.
 - **Download ahead** keeps only the next 1 to 10 hours of a book on the watch. Pick

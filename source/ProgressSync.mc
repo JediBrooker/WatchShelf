@@ -31,7 +31,9 @@ class ProgressSync {
     private var mCurFinished;
     private var mCb;
     private var mStopped;
+    private var mFailures;
     private var mPullOk;
+    private var mChecked;  // itemId => true: the server answered, so a push is safe
     private var mRetentionCount;
     private var mBlocked;
     private var mAcks;
@@ -44,7 +46,7 @@ class ProgressSync {
         mPhase = 0;
         mIdx = 0;
         mStopped = false;
-        mPullOk = {}; mRetentionCount = 0;
+        mPullOk = {}; mRetentionCount = 0; mChecked = {}; mFailures = 0;
         mBlocked = {};
         mAcks = {};
         mSerial = 0;
@@ -53,6 +55,8 @@ class ProgressSync {
 
     function cancel() { mStopped = true; mCb = null; mWaiting = false; }
     function acknowledgements() { return mAcks; }
+    // Books whose position could not be read, or whose own one not sent.
+    function failures() { return mFailures; }
 
     function requestContext() {
         mSerial += 1;
@@ -99,7 +103,13 @@ class ProgressSync {
             if (mPhase == 0) {
                 if (mIdx >= mPulls.size()) {
                     // Pulls done: NOW compute what remains dirty and push it.
-                    mPushes = Progress.dirtyIds();
+                    // Without an answer to its pull a book waits for the next
+                    // sync, since the push could overwrite a newer position.
+                    var dirty = Progress.dirtyIds();
+                    mPushes = [];
+                    for (var i = 0; i < dirty.size(); ++i) {
+                        if (mChecked.hasKey(dirty[i])) { mPushes.add(dirty[i]); }
+                    }
                     mPhase = 1;
                     mIdx = 0;
                     step();
@@ -159,18 +169,20 @@ class ProgressSync {
     function onPullDone(code, data, context) {
         if (!accept(context)) { return; }
         try {
+            if (AbsApi.progressAnswered(code, data)) { mChecked[mCurId] = true; }
+            else { mFailures += 1; System.println("ProgressSync pull failed: " + code); }
             var retain = trackRetention(mCurId, Downloads.validProgress(data) && data["isFinished"]);
             if ((code == 200) && Downloads.validProgress(data)) {
                 var pr = AbsApi.readProgress(data);
                 var before = Progress.get(mCurId);
+                if (retain) { mPullOk[mCurId] = true; }
+                var replaced = Progress.mergeServer(mCurId, pr[0], pr[1], pr[2]);
                 // A dirty local listen displaced by the conflict policy may be
                 // valuable even if the winner is finished. Never prune it in
                 // this exchange; the user must get a later successful check.
-                if (retain && (before != null) && before[2] && (pr[1] > before[1])) {
+                if (retain && replaced && (before != null) && before[2]) {
                     mBlocked[mCurId] = true;
                 }
-                if (retain) { mPullOk[mCurId] = true; }
-                Progress.mergeServer(mCurId, pr[0], pr[1], pr[2]);
                 var now = Progress.get(mCurId);
                 if (retain && (now != null) && !now[2] && (now[0] == pr[0])
                     && (Progress.entryFinished(now) == pr[2]) && (mBlocked[mCurId] != true)) {
@@ -207,7 +219,7 @@ class ProgressSync {
                 && Progress.entryFinished(now) == mCurFinished) {
                 mAcks[mCurId] = [now[0], now[1], mCurFinished];
             }
-        } else { System.println("ProgressSync push failed: " + code); }
+        } else { mFailures += 1; System.println("ProgressSync push failed: " + code); }
         step();
     }
 

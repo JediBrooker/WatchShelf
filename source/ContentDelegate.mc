@@ -17,7 +17,9 @@ class ContentDelegate extends Media.ContentDelegate {
     private var mResumeGuardItem;
     private var mResumeFloor;    // exact saved position while first part replays
     private var mResumeGuardActive;
-    private var mResumeHigh;     // furthest position reported during that replay
+    private var mResumeHigh;     // furthest position in that replay, null without one
+    private var mSeen;           // the saved entry as this session last saw it
+    private var mFromStart;      // playing from the start on purpose
     private var mSessionFinishedItem; // final COMPLETE is terminal for this delegate
     private var mAwaitingResetStart;   // reset-after-final clears latch on START
 
@@ -32,10 +34,14 @@ class ContentDelegate extends Media.ContentDelegate {
         mArt = new PlayerArt(mSelectedItem);
         mResumeGuardItem = null;
         mResumeFloor = 0;
+        mResumeHigh = null;
         mResumeGuardActive = false;
         mSessionFinishedItem = null;
         mAwaitingResetStart = false;
         setResumeGuard(mArgs);
+        mSeen = (mSelectedItem != null) ? Progress.get(mSelectedItem) : null;
+        mFromStart = (mArgs != null) && (mArgs["mode"] != null) && mArgs["mode"].equals("start");
+        LiveProgress.recheck(mSelectedItem);
         SleepTimer.arm();
         resetContentIterator();
     }
@@ -101,6 +107,7 @@ class ContentDelegate extends Media.ContentDelegate {
             mResumeGuardItem = null;
             mResumeFloor = 0;
             mResumeGuardActive = false;
+            mFromStart = !ranOut;
             // Keep the final-event latch through the reset itself so trailing
             // callbacks from the completed iteration remain harmless. The
             // first START from the reset playlist proves a genuine restart.
@@ -126,6 +133,7 @@ class ContentDelegate extends Media.ContentDelegate {
         // Do not use START here: that also occurs at every part boundary.
         if (songEvent == Media.SONG_EVENT_RESUME) {
             SleepTimer.arm();
+            LiveProgress.recheck(mSelectedItem);
             return;
         }
         if (songEvent == Media.SONG_EVENT_START) {
@@ -186,6 +194,36 @@ class ContentDelegate extends Media.ContentDelegate {
             mIterator.spanAt(i), mBookInfo[2]];
     }
 
+    // Another device's position replaced ours while this session plays on from
+    // the old place (issue #125). Hold this session's writes until it gets past
+    // that position, like the replay after a resume.
+    function followServer(itemId) {
+        var e = Progress.get(itemId);
+        var changed = (e != null) && ((mSeen == null) || (e[0] != mSeen[0]) || (e[1] != mSeen[1]));
+        mSeen = e;
+        if (changed && !mFromStart) {
+            mResumeGuardItem = itemId;
+            // Finished elsewhere: only finishing it here too may write.
+            mResumeFloor = Progress.entryFinished(e) ? 2147483647 : e[0];
+            mResumeHigh = null; // not a replay: going back does not end this one
+            mResumeGuardActive = true;
+        }
+    }
+
+    // The replay after a resume only moves forward, so going back is the
+    // listener's choice: into an earlier part (never the last one, which replays
+    // when the player runs out of parts), or within this part. A STOP does not
+    // count within the part, because its position is not reliable.
+    function wentBack(hit, songEvent, absolute) {
+        if (mResumeHigh == null) { return false; }
+        if (absolute > mResumeHigh) { mResumeHigh = absolute; }
+        var earlierPart = (hit[1] + hit[4] <= mResumeFloor) &&
+            (hit[1] < mIterator.startAt(mIterator.size() - 1));
+        var skippedBack = (songEvent != Media.SONG_EVENT_STOP) &&
+            (absolute + REWIND_SLACK < mResumeHigh);
+        return earlierPart || skippedBack;
+    }
+
     function syncProgress(refId, songEvent, positionInChapter) {
         var hit = lookup(refId);
         if (hit == null) { return; }
@@ -217,26 +255,14 @@ class ContentDelegate extends Media.ContentDelegate {
         }
         if (absolute < 0) { absolute = 0; }
 
+        followServer(hit[0]);
         // Chunk-aligned resume deliberately replays up to ~3 minutes. Until it
         // catches the exact saved point, suppress local and ABS writes so that
         // replay cannot move the user's cross-device position backward. An
         // explicit Play-from-start session has no guard and may regress.
-        //
-        // The replay only moves forward, so going back is the listener's choice
-        // and is saved: either into an earlier part (never the last one, which
-        // replays when the player runs out of parts), or within this part. A
-        // STOP does not count as going back within the part, because its
-        // position is not reliable.
         if (mResumeGuardActive && (mResumeGuardItem != null) &&
             hit[0].equals(mResumeGuardItem)) {
-            var earlierPart = (hit[1] + hit[4] <= mResumeFloor) &&
-                (hit[1] < mIterator.startAt(mIterator.size() - 1));
-            var skippedBack = (songEvent != Media.SONG_EVENT_STOP) &&
-                (absolute + REWIND_SLACK < mResumeHigh);
-            if (!finished && !earlierPart && !skippedBack && (absolute < mResumeFloor)) {
-                if (absolute > mResumeHigh) { mResumeHigh = absolute; }
-                return;
-            }
+            if (!finished && (absolute < mResumeFloor) && !wentBack(hit, songEvent, absolute)) { return; }
             mResumeGuardActive = false;
         }
         if (finished) {
@@ -249,6 +275,7 @@ class ContentDelegate extends Media.ContentDelegate {
         // the eventual cross-device merge agree on when this was played.
         var ts = Progress.nowSec();
         Progress.record(hit[0], absolute, ts, finished);
+        mSeen = Progress.get(hit[0]);
         // The book's total duration (hit[2]) lets ABS compute a progress
         // fraction; null (older record without durations) keeps ABS's stored
         // duration.
