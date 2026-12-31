@@ -35,6 +35,10 @@ Play Audiobookshelf books and podcasts offline on your watch. Sync progress acro
 ## Description
 
 ```
+UPDATING FROM b50 OR EARLIER? Version b51 removes downloaded books and
+episodes from the watch once. Download them again after updating. Your
+login, listening progress and podcast subscriptions are kept.
+
 Download audiobooks and podcasts from your own Audiobookshelf library to
 your Garmin watch. Pair Bluetooth headphones, leave your phone at home and
 pick up where you left off. Sync your progress to continue on another device.
