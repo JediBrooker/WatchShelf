@@ -10,7 +10,7 @@ using Toybox.Application;
 //                        "done" => num, "gen" => num }
 // `base` and `done` are GLOBAL chunk indexes. base is the first
 // chunk selected for a tail-only download; done is its persisted next cursor,
-// which starts at the position and goes back to base at the end of the book.
+// which runs from the position to the end, then back from the position to base.
 // Jobs from older builds have no base and are read as base 0.
 // An optional "retryAt" (epoch seconds) is set after a failed transfer so the
 // job waits before asking for another sync; a successful chunk clears it.

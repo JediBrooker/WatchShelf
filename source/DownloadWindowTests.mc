@@ -106,6 +106,24 @@ function stoppedDownloadStillResumes(logger) {
     return true;
 }
 
+// Stopped two parts into the earlier 10 minutes: the two just before the
+// position are held, so there is no gap.
+(:test)
+function earlierPartsDownloadBackwards(logger) {
+    var hours = [0, 2]; var last = [199, 139];
+    for (var i = 0; i < hours.size(); ++i) {
+        WindowFixtures.clear();
+        DownloadWindow.setHours(WindowFixtures.BOOK, hours[i]);
+        Progress.record(WindowFixtures.BOOK, 18000, 100, false);
+        Test.assertMessage(Downloads.queue(WindowFixtures.BOOK, 100, WindowFixtures.files(36000), false) == null, "queued");
+        WindowFixtures.stopAfter(last[i] - 99 + 2);
+        Test.assertEqual(BookStore.firstHeld(WindowFixtures.BOOK), 98);
+        Test.assertEqual(BookStore.count(WindowFixtures.BOOK), last[i] - 97);
+    }
+    WindowFixtures.clear();
+    return true;
+}
+
 // Rewound from 5 h to 4 h and stopped after 4 parts: Resume must not skip ahead
 // to the parts still held from 5 h.
 (:test)

@@ -64,10 +64,10 @@ module DownloadWindow {
         return limit(itemId, durs) - ((hours(itemId) == 0) ? base : first(itemId, durs));
     }
 
-    // Next chunk to fetch: from the position on first, then the parts before it.
-    // A sync that stops early then always leaves something to resume. A window
-    // looks at the current position, so listening elsewhere, forwards or
-    // backwards, moves it.
+    // Next chunk to fetch: from the position on first, then backwards from it.
+    // A sync that stops early then always leaves something to resume, with no
+    // gap before it. A window looks at the current position, so listening
+    // elsewhere, forwards or backwards, moves it.
     function next(itemId, job) {
         if (!moves(itemId)) { return job["done"]; }
         var durs = job["durs"];
@@ -82,10 +82,13 @@ module DownloadWindow {
         return firstMissing(itemId, baseOf(job), k + 1, Chunks.total(job["durs"]));
     }
 
-    // First chunk not held in from..to-1, else in base..from-1, else `to` or later.
+    // First chunk not held in from..to-1, else the last one in base..from-1, else
+    // `to` or later.
     function firstMissing(itemId, base, from, to) {
         var k = BookStore.nextEmpty(itemId, from);
-        return (k < to) ? k : BookStore.nextEmpty(itemId, base);
+        if (k < to) { return k; }
+        var before = BookStore.gaps(itemId, base, from);
+        return (before.size() == 0) ? k : before[before.size() - 1][1] - 1;
     }
 
     // A window follows the listener, except in a finished book.
