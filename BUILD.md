@@ -162,6 +162,17 @@ halves. The app itself builds for both. The progress fix (#125) has not been run
 a physical watch. **Updating deletes downloaded books once** (`Versions.V5`). Use
 `bin/WatchShelf-b51.iq` with the [listing and changelog](store-assets/STORE_LISTING.md).
 
+For b52, `make package` built all 151 device/firmware variants from `11655ab`
+with SDK 9.2.0. The app ID, signing key and device set match b51, and every
+program carries the b52 tag. All 186 Monkey C tests passed on the `fenix7`,
+`fenix847mm`, `fr255sm`, `venu445mm`, `fr645m` and `vivoactive4` simulators (the
+last two in two halves, as for b51), and all 67 sidecar tests passed. The earlier
+10 minutes (#129) were tried on a Forerunner 255S Music before they were changed
+to download backwards from the position; that last change has not been run on a
+physical watch. Updating from b51 keeps downloads; updating from b50 or earlier
+deletes them once. Use `bin/WatchShelf-b52.iq` with the
+[listing and changelog](store-assets/STORE_LISTING.md).
+
 b41 also passed all 45 Monkey C tests on the `fenix847mm` simulator and all
 18 sidecar tests (`npm test` in `sidecar/`). The text-only About row renders on
 that simulator. Confirm the startup-crash fix on the reported physical watch
