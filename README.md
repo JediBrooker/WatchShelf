@@ -6,9 +6,9 @@ Tactix 8** (and other music-capable Garmin watches). Log in on the watch, browse
 whole library, download a book, and listen offline — with two-way progress sync.
 
 > **Current source build `b52`** starts new downloads about 10 minutes before your
-> position, so you can skip back. Updating from b51 keeps downloaded books. Tried
-> on a Forerunner 255S Music, except the order in which those earlier minutes
-> download, which was tested in the simulator only.
+> position, so you can skip back, and saves a skip back made right after Resume.
+> Updating from b51 keeps downloaded books. Earlier versions of both were tried on
+> a Forerunner 255S Music; the final versions were tested in the simulator only.
 >
 > Build `b51` no longer overwrites a newer position from another device when you
 > play a book on the watch, and can keep just the next hours of a book ("Download
