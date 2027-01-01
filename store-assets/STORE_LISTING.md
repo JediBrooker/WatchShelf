@@ -1,16 +1,22 @@
-# WatchShelf b51 for the Connect IQ Store
+# WatchShelf b52 for the Connect IQ Store
 
-Use the four plain-text blocks below with `bin/WatchShelf-b51.iq`.
+Use the four plain-text blocks below with `bin/WatchShelf-b52.iq`.
 The sidecar with cover support is available as `ghcr.io/jedibrooker/watchshelf:latest`.
 The package and text are ready for review. Neither has been submitted to Garmin.
 
-b51 deletes every downloaded book from the watch once, because parts are stored
-differently (`Versions.V5`). What's New says so first; keep it there.
+Updating from b51 keeps downloads. Updating from b50 or earlier deletes every
+downloaded book from the watch once, because b51 stores parts differently
+(`Versions.V5`). Keep that note in the description and in What's New.
 
-The position fix (#125) has been tested in the simulator only. Before submission,
-listen to a book on the phone, open it on the watch and press Resume: it should
-start near the phone's position. Also update a watch that holds a b50 download,
-and check that login and progress survive and the book downloads again.
+The earlier 10 minutes (#129) work on a Forerunner 255S Music. That was before
+they were changed to download backwards from the position, which has been tested
+in the simulator only. Before submission, update a watch that holds a b51
+download and check that the book still plays. Then download a book you are partway
+through, stop the sync early and press Resume: it should start at your position.
+
+The position fix in b51 (#125) still needs a check on a watch: listen on the
+phone, open the book on the watch and press Resume. It should start near the
+phone's position.
 
 Also check phone setup and cover retrieval with an HTTPS sidecar,
 then disconnect the phone and play the book again. Compare track transitions
@@ -35,9 +41,10 @@ Play Audiobookshelf books and podcasts offline on your watch. Sync progress acro
 ## Description
 
 ```
-UPDATING FROM b50 OR EARLIER? Version b51 removes downloaded books and
-episodes from the watch once. Download them again after updating. Your
-login, listening progress and podcast subscriptions are kept.
+UPDATING FROM b50 OR EARLIER? The update removes downloaded books and
+episodes from the watch once. Download them again afterwards. Your login,
+listening progress and podcast subscriptions are kept. Updating from b51
+keeps your downloads.
 
 Download audiobooks and podcasts from your own Audiobookshelf library to
 your Garmin watch. Pair Bluetooth headphones, leave your phone at home and
@@ -68,8 +75,9 @@ username and password.
 
 LISTEN OFFLINE
 - Browse by author, series or collection, or open Continue Listening.
-- Download just the part of a book you have left to hear. Long books download
-  in small parts, so allow time for the transfer.
+- Download just the part of a book you have left to hear, plus about 10
+  minutes before it so you can skip back. Long books download in small
+  parts, so allow time for the transfer.
 - Short on space? Set Download ahead in a book's menu to keep only its next
   1 to 10 hours. Each sync removes what you heard and fetches the next parts.
 - Open a book while your phone is connected and Resume picks up where you
@@ -104,23 +112,29 @@ a sync while charging. Garmin controls when it runs. You can also choose
 Sync now without connecting the charger.
 ```
 
-## What's New - b51
+## What's New - b52
 
 ```
-WATCHSHELF b51
+WATCHSHELF b52
 
-PLEASE NOTE: this update removes downloaded books and episodes from the
-watch once. Download your books again afterwards. Your login, listening
-progress and podcast subscriptions are kept.
+UPDATING FROM b50 OR EARLIER? This removes downloaded books and episodes
+from the watch once. Download them again afterwards. Your login, listening
+progress and podcast subscriptions are kept. Updating from b51 keeps your
+downloads.
 
+- New downloads now include about 10 minutes before your position, so you
+  can skip back to catch up on what you last heard. Thanks @koto60.
+- The part at your position downloads first and the earlier minutes last.
+- Books set to Download ahead get the earlier minutes at their next sync.
+  To add them to another book, delete it and download it again.
+
+NEW IN b51
 - Fixed: playing a book on the watch could overwrite a newer position from
-  your phone. The watch now checks Audiobookshelf when you open a book, and
-  keeps the position that got further. Reported by @arturl86.
-- New: Download ahead keeps only the next 1 to 10 hours of a book on the
-  watch. Set it when downloading, or later in the book's menu. Each sync
-  removes what you heard and fetches the next parts. Thanks @koto60.
+  your phone. The watch now checks Audiobookshelf when you open a book.
+  Reported by @arturl86.
+- Download ahead keeps only the next 1 to 10 hours of a book on the watch.
+  Set it when downloading, or later in the book's menu. Thanks @koto60.
 - Skipping on the last part no longer jumps back to the first one.
-- Last sync shows when progress could not be synced.
 
 NEW IN b50
 - Turn on Remove finished books under Downloaded or in the phone settings.
