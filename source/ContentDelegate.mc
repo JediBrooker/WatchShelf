@@ -18,6 +18,7 @@ class ContentDelegate extends Media.ContentDelegate {
     private var mResumeFloor;    // exact saved position while first part replays
     private var mResumeGuardActive;
     private var mResumeHigh;     // furthest position in that replay, null without one
+    private var mReplayStart;    // start of the part that replays, null until it begins
     private var mSeen;           // the saved entry as this session last saw it
     private var mFromStart;      // playing from the start on purpose
     private var mSessionFinishedItem; // final COMPLETE is terminal for this delegate
@@ -35,6 +36,7 @@ class ContentDelegate extends Media.ContentDelegate {
         mResumeGuardItem = null;
         mResumeFloor = 0;
         mResumeHigh = null;
+        mReplayStart = null;
         mResumeGuardActive = false;
         mSessionFinishedItem = null;
         mAwaitingResetStart = false;
@@ -78,6 +80,7 @@ class ContentDelegate extends Media.ContentDelegate {
             mResumeGuardItem = itemId;
             mResumeFloor = e[0];
             mResumeHigh = 0;
+            mReplayStart = null;
             mResumeGuardActive = true;
         }
     }
@@ -141,6 +144,7 @@ class ContentDelegate extends Media.ContentDelegate {
                 mSessionFinishedItem = null;
                 mAwaitingResetStart = false;
             }
+            noteReplay(refId);
             mArt.show();
             return;
         }
@@ -210,15 +214,25 @@ class ContentDelegate extends Media.ContentDelegate {
         }
     }
 
+    // A part begins while the guard may be on. The first one is the replay. When
+    // it begins again, how far it got before no longer shows a skip back.
+    function noteReplay(refId) {
+        if (mResumeHigh == null) { return; }
+        mResumeHigh = 0;
+        if (mReplayStart == null) {
+            var i = mIterator.indexOf(refId);
+            if (i >= 0) { mReplayStart = mIterator.startAt(i); }
+        }
+    }
+
     // The replay after a resume only moves forward, so going back is the
-    // listener's choice: into an earlier part (never the last one, which replays
-    // when the player runs out of parts), or within this part. A STOP does not
-    // count within the part, because its position is not reliable.
+    // listener's choice: into a part before the one that replays, or within this
+    // part. A STOP does not count within the part, because its position is not
+    // reliable.
     function wentBack(hit, songEvent, absolute) {
         if (mResumeHigh == null) { return false; }
         if (absolute > mResumeHigh) { mResumeHigh = absolute; }
-        var earlierPart = (hit[1] + hit[4] <= mResumeFloor) &&
-            (hit[1] < mIterator.startAt(mIterator.size() - 1));
+        var earlierPart = (mReplayStart != null) && (hit[1] < mReplayStart);
         var skippedBack = (songEvent != Media.SONG_EVENT_STOP) &&
             (absolute + REWIND_SLACK < mResumeHigh);
         return earlierPart || skippedBack;
