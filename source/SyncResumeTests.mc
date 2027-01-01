@@ -135,6 +135,8 @@ function syncResumeReportsProgressAlreadyMade(logger) {
     SyncResumeFixtures.queueManual();
     var job = SyncResumeFixtures.job();
     job["done"] = 1;
+    BookStore.ensureMeta(PodcastFixtures.MANUAL, "Episode", "Show", job["durs"], 100);
+    BookStore.saveChunk(PodcastFixtures.MANUAL, 0, "__podcast_fixture_ref__");
     JobStore.put(PodcastFixtures.MANUAL, job);
     var delegate = new PodcastDelegateHarness();
     delegate.onStartSync();

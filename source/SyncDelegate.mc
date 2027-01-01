@@ -167,8 +167,9 @@ class WatchShelfSyncDelegate extends Communications.SyncDelegate {
             var left = DownloadWindow.left(jobIds[i], job);
             if (left > 0) {
                 mTotal += left;
-                var base = (job["base"] != null) ? job["base"] : 0;
-                if (job["done"] > base) { mCarried += job["done"] - base; }
+                var carried = DownloadWindow.planned(jobIds[i], job["durs"],
+                    DownloadWindow.baseOf(job)) - left;
+                if (carried > 0) { mCarried += carried; }
             }
         }
         if ((mTotal == 0) && (DownloadWindow.all().size() == 0)) {
@@ -632,7 +633,7 @@ class WatchShelfSyncDelegate extends Communications.SyncDelegate {
         // Advance + persist the cursor so a crash won't re-fetch. saveChunk is
         // overwrite-by-position, so even a crash between these writes can only
         // cause a harmless re-download, never a duplicate or a skipped chunk.
-        job["done"] = BookStore.nextEmpty(itemId, k + 1);
+        job["done"] = DownloadWindow.after(itemId, job, k);
         job.remove("retryAt");
         mRetries = 0;
         if ((job["done"] >= Chunks.total(job["durs"])) && (DownloadWindow.hours(itemId) == 0)) {

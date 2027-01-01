@@ -134,11 +134,11 @@ module Downloads {
         }
         if (Progress.entryFinished(localProgress)) { forceFull = true; }
         if (automatic && forceFull) { return Rez.Strings.nothingToDownload; }
-        var progressBase = (!forceFull && (localProgress != null))
-            ? Chunks.indexAt(durs, localProgress[0]) : 0;
-        if (progressBase >= expected) {
+        var position = (!forceFull && (localProgress != null)) ? localProgress[0] : 0;
+        if (Chunks.indexAt(durs, position) >= expected) {
             return Rez.Strings.nothingToDownload;
         }
+        var progressBase = DownloadWindow.firstAt(durs, position);
 
         // GATE ORDER MATTERS: every early-return gate below runs BEFORE the
         // destructive drift wipe. Wiping first and then rejecting would strand
@@ -177,19 +177,10 @@ module Downloads {
             speedOnly = speedDrift && !hardDrift;
         }
 
-        // An interrupted download keeps its original base: the earliest chunk
-        // it already holds. Only a genuinely new (or drift-wiped) book derives
-        // its first required chunk from progress.
-        var base = 0;
-        var held = (!drifted && (meta != null)) ? BookStore.firstHeld(itemId) : -1;
-        if (held >= 0) {
-            base = held;
-        } else if (!drifted && (oldJob != null) && (oldJob["base"] != null)) {
-            base = oldJob["base"];
-        } else {
-            base = progressBase;
-        }
-        if (base < 0) { base = 0; }
+        // An interrupted download keeps its original base. Only a genuinely new
+        // (or drift-wiped) book derives its first required chunk from progress.
+        var base = drifted ? -1 : keptBase(itemId, oldJob);
+        if (base < 0) { base = progressBase; }
         if (base >= expected) {
             return Rez.Strings.nothingToDownload;
         }
@@ -264,12 +255,13 @@ module Downloads {
         }
 
         // One small job per book. `base` is the first GLOBAL chunk still needed
-        // when the job was created; listened head chunks are never downloaded.
-        // `done` is also GLOBAL, like BookStore's slots, so an interrupted
-        // download resumes at the first chunk it is missing. "gen" still
+        // when the job was created; chunks before it are never downloaded.
+        // `done` is also GLOBAL, like BookStore's slots: the first chunk missing
+        // from the position on, or before it when there is none. "gen" still
         // invalidates in-flight bytes from every superseded job.
-        var done = BookStore.nextChunk(itemId);
-        if (done < base) { done = base; }
+        var from = Chunks.indexAt(durs, position);
+        if (from < base) { from = base; }
+        var done = DownloadWindow.firstMissing(itemId, base, from, expected);
         JobStore.put(itemId, {
             "inos"   => inos,
             "durs"   => durs,
@@ -287,6 +279,15 @@ module Downloads {
         return null;
     }
 
+    // First chunk of the download this book already has: the earliest one held,
+    // or the start its job still has to go back to. -1 when it has neither.
+    function keptBase(itemId, job) {
+        var held = (BookStore.get(itemId) != null) ? BookStore.firstHeld(itemId) : -1;
+        var base = (job != null) ? job["base"] : null;
+        if (base == null) { return held; }
+        return ((held >= 0) && (held < base)) ? held : base;
+    }
+
     // Play a speed the watch already holds. A job still open for the book moves
     // to that speed too: its chunks are saved into whichever speed is active.
     function switchSpeed(itemId, speed) {
@@ -294,6 +295,7 @@ module Downloads {
         var job = JobStore.get(itemId);
         if (job != null) {
             job["speed"] = speed;
+            job["base"] = BookStore.firstHeld(itemId);
             job["done"] = BookStore.nextChunk(itemId);
             job["gen"] = JobStore.nextGeneration();
             JobStore.put(itemId, job);
@@ -363,8 +365,7 @@ module Downloads {
             if (jobIds[i].equals(excludeId) || containsId(doomed, jobIds[i])) { continue; }
             var job = JobStore.get(jobIds[i]);
             if (job != null) {
-                var base = (job["base"] != null) ? job["base"] : 0;
-                var planned = DownloadWindow.planned(jobIds[i], job["durs"], base);
+                var planned = DownloadWindow.planned(jobIds[i], job["durs"], DownloadWindow.baseOf(job));
                 var held = BookStore.count(jobIds[i]);
                 total += (planned > held) ? planned : held;
                 total += BookStore.totalChunks(jobIds[i]) - held;

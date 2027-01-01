@@ -99,7 +99,7 @@ same guide.
   |-- select:   POST {sidecar}/cover-ticket  -> temporary ticket for one cover
   |             GET  {sidecar}/cover?ticket  -> optional player art via phone
   |-- open:     GET  {sidecar}/files?item    -> files + saved progress (lean)
-  |-- queue:    split only the unlistened suffix into ~3-min chunks
+  |-- queue:    split from 10 min before the position into ~3-min chunks
   |-- sync:     GET  {sidecar}/transcode?item&file&start&end -> M4A chunk
   |-- play:     native media player -> Bluetooth
   |-- progress: POST {sidecar}/progress      -> sidecar PATCHes ABS
@@ -185,7 +185,7 @@ macOS — use OpenMTP or Android File Transfer; power-cycle the watch if a clien
 see it). WatchShelf appears under the watch's **Music / audio providers**. Open it →
 **Browse library** → **Type on watch** (enter your **sidecar** URL, then your ABS
 username and password) → choose a library → **Continue listening / All books / By author / By series / By collection**
-→ pick a book → its unlistened tail downloads in chunks.
+→ pick a book → it downloads in chunks, from 10 minutes before your position.
 
 ## Removing finished books
 

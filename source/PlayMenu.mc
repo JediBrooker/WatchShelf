@@ -31,7 +31,7 @@ class PlayMenu extends WatchUi.Menu2 {
             var sub;
             if ((meta != null) && (meta["durs"] != null)) {
                 // Percentage of the suffix intentionally selected for this
-                // watch. Already-listened head chunks are omitted, so a fully
+                // watch. Chunks before its start are omitted, so a fully
                 // cached tail is 100% synced rather than (say) 40% of the whole
                 // book. Likewise parts beyond its Download ahead hours.
                 var needed = DownloadWindow.limit(itemId, meta["durs"]) - BookStore.firstHeld(itemId);

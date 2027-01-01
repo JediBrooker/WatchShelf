@@ -322,7 +322,7 @@ function podcastLongManualTailFitsAndPlaysWithoutWholeBookArrays(logger) {
     Test.assertMessage(Downloads.queue(PodcastFixtures.MANUAL, 100, data, false) == null,
         "tiny remaining tail of very long source fits chunk cap");
     var job = JobStore.get(PodcastFixtures.MANUAL);
-    Test.assertMessage(Chunks.total(job["durs"]) - job["base"] < 5, "only remaining tail queued");
+    Test.assertMessage(Chunks.total(job["durs"]) - job["base"] < 8, "only remaining tail queued");
     BookStore.ensureMeta(PodcastFixtures.MANUAL, "Long", "Show", job["durs"], 100);
     BookStore.saveChunk(PodcastFixtures.MANUAL, job["base"], "__podcast_fixture_ref__");
     BookStore.addToIndex(PodcastFixtures.MANUAL);

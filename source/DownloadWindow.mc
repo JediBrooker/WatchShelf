@@ -10,7 +10,8 @@ using Toybox.WatchUi;
 // moves on. Without a job (queue cleared, download refused) nothing is dropped.
 module DownloadWindow {
     const MAX_HOURS = 10; // longest choice in the menu
-    // Heard audio kept behind the position, so skipping back still works.
+    // Audio before the position that every download includes and a window keeps,
+    // so skipping back works.
     const KEEP_SEC = 600;
 
     // { itemId => hours }, only books that have a window.
@@ -41,9 +42,12 @@ module DownloadWindow {
         return ((e == null) || Progress.entryFinished(e)) ? 0 : e[0];
     }
 
-    // First chunk of the window.
+    // First chunk to download, for a listener at `positionSec`.
+    function firstAt(durs, positionSec) {
+        return Chunks.indexAt(durs, positionSec - KEEP_SEC);
+    }
     function first(itemId, durs) {
-        return Chunks.indexAt(durs, position(itemId) - KEEP_SEC);
+        return firstAt(durs, position(itemId));
     }
 
     // First chunk past what should be downloaded, for a listener at `positionSec`.
@@ -60,16 +64,65 @@ module DownloadWindow {
         return limit(itemId, durs) - ((hours(itemId) == 0) ? base : first(itemId, durs));
     }
 
-    // Next chunk to fetch. A window fills its first gap from the position on,
-    // so listening elsewhere, forwards or backwards, moves it.
+    // Next chunk to fetch: from the position on first, then backwards from it.
+    // A sync that stops early then always leaves something to resume, with no
+    // gap before it. A window looks at the current position, so listening
+    // elsewhere, forwards or backwards, moves it.
     function next(itemId, job) {
-        if ((hours(itemId) == 0) || Progress.isFinished(itemId)) { return job["done"]; }
-        return BookStore.nextEmpty(itemId, Chunks.indexAt(job["durs"], position(itemId)));
+        if (!moves(itemId)) { return job["done"]; }
+        var durs = job["durs"];
+        return firstMissing(itemId, first(itemId, durs),
+            Chunks.indexAt(durs, position(itemId)), limit(itemId, durs));
     }
 
-    // Chunks this job has to fetch now; 0 or less while it waits.
+    // The same, once chunk k of this job has been saved.
+    function after(itemId, job, k) {
+        if (moves(itemId)) { return next(itemId, job); }
+        if (hours(itemId) != 0) { return BookStore.nextEmpty(itemId, k + 1); }
+        return firstMissing(itemId, baseOf(job), k + 1, Chunks.total(job["durs"]));
+    }
+
+    // First chunk not held in from..to-1, else the last one in base..from-1, else
+    // `to` or later.
+    function firstMissing(itemId, base, from, to) {
+        var k = BookStore.nextEmpty(itemId, from);
+        if (k < to) { return k; }
+        var before = BookStore.gaps(itemId, base, from);
+        return (before.size() == 0) ? k : before[before.size() - 1][1] - 1;
+    }
+
+    // A window follows the listener, except in a finished book.
+    function moves(itemId) {
+        return (hours(itemId) != 0) && !Progress.isFinished(itemId);
+    }
+
+    function baseOf(job) {
+        return (job["base"] != null) ? job["base"] : 0;
+    }
+
+    // Runs of chunks this job has to fetch now (see BookStore.gaps).
+    function missing(itemId, job) {
+        var to = limit(itemId, job["durs"]);
+        if (moves(itemId)) { return BookStore.gaps(itemId, first(itemId, job["durs"]), to); }
+        if (hours(itemId) == 0) { return BookStore.gaps(itemId, baseOf(job), to); }
+        return (job["done"] < to) ? [[job["done"], to]] : [];
+    }
+
+    // How many chunks that is; 0 while the job waits.
     function left(itemId, job) {
-        return limit(itemId, job["durs"]) - next(itemId, job);
+        var runs = missing(itemId, job);
+        var n = 0;
+        for (var i = 0; i < runs.size(); ++i) { n += runs[i][1] - runs[i][0]; }
+        return n;
+    }
+
+    // True for a job that only waits for the listener to move on: at most parts
+    // before the position are missing, which the next sync brings along.
+    function waits(itemId, job) {
+        var runs = missing(itemId, job);
+        if (runs.size() == 0) { return true; }
+        return moves(itemId)
+            && (runs[runs.size() - 1][1] <= Chunks.indexAt(job["durs"], position(itemId)));
     }
 }
 
