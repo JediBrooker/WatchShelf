@@ -161,5 +161,6 @@ module Versions {
     // books; no existing value changes shape.
     // b51 ships V5: downloads are wiped once. Unsent progress also gains an
     // optional fifth field, syncedAt; entries without it stay valid.
-    const tag = "b51";
+    // b52 starts downloads 10 minutes before the position; no stored shape changes.
+    const tag = "b52";
 }
