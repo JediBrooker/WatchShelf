@@ -122,8 +122,11 @@ function staleGuardLeavesPlayFromStartAlone(logger) {
 (:test)
 function rewindOnTheWatchStillReachesTheServer(logger) {
     var live = StaleFixtures.setup();
+    // The time of that last sync, not "a day ago" again: a second later it
+    // would look as if another device had moved the book.
+    var synced = Progress.get(StaleFixtures.BOOK)[1];
     StaleFixtures.play("start").onSong(StaleFixtures.OLD_REF, Media.SONG_EVENT_PAUSE, 10);
-    live.respond(200, StaleFixtures.remote(StaleFixtures.OLD, Progress.nowSec() - 86400));
+    live.respond(200, StaleFixtures.remote(StaleFixtures.OLD, synced));
     Test.assertEqual(live.pushes.size(), 1);
     Test.assertEqual(live.pushes[0], 31510);
     StaleFixtures.teardown();
