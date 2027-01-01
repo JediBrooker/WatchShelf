@@ -14,6 +14,11 @@ in the simulator only. Before submission, update a watch that holds a b51
 download and check that the book still plays. Then download a book you are partway
 through, stop the sync early and press Resume: it should start at your position.
 
+Saving a skip back right after Resume (#126) was tried on the same watch before
+its last fixes, which have been tested in the simulator only. Resume a book, skip
+back 30 seconds before it reaches the old position, then pause. Close the player
+and open the book again: the saved position should be the earlier one.
+
 The position fix in b51 (#125) still needs a check on a watch: listen on the
 phone, open the book on the watch and press Resume. It should start near the
 phone's position.
@@ -127,6 +132,8 @@ downloads.
 - The part at your position downloads first and the earlier minutes last.
 - Books set to Download ahead get the earlier minutes at their next sync.
   To add them to another book, delete it and download it again.
+- Fixed: skipping back right after Resume was forgotten if you stopped
+  before reaching your old position. Thanks @koto60.
 
 NEW IN b51
 - Fixed: playing a book on the watch could overwrite a newer position from
